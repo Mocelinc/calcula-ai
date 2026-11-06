@@ -1,5 +1,8 @@
 # Calcula.AI
 
+> **Trabalho de design?** Comece por [`docs/DESIGN.md`](docs/DESIGN.md): temas,
+> tokens, componentes que já existem, a marca e o comportamento no celular.
+
 Calculadora de custos e precificação para impressão 3D. HTML, CSS e JavaScript puros,
 sem build e sem framework. A única dependência externa é o Chart.js por CDN. Tudo roda
 no navegador e o estado mora no `localStorage`.
