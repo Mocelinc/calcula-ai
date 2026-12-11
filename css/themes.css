@@ -173,3 +173,7 @@ html[data-theme="light-solarized"] {
   --chart-operacional: var(--accent);
   --chart-lucro: var(--success);
 }
+
+/* ---------- Controles nativos (calendário, rolagem) seguem o tema ---------- */
+html[data-theme^="dark"] { color-scheme: dark; }
+html[data-theme^="light"] { color-scheme: light; }

@@ -4,8 +4,9 @@
 > tokens, componentes que já existem, a marca e o comportamento no celular.
 
 Calculadora de custos e precificação para impressão 3D. HTML, CSS e JavaScript puros,
-sem build e sem framework. A única dependência externa é o Chart.js por CDN. Tudo roda
-no navegador e o estado mora no `localStorage`.
+sem build, sem framework e sem dependência externa. Tudo roda no navegador: os dados
+moram no `localStorage` e as fotos dos produtos no IndexedDB, e os dois sobem para o
+servidor de casa quando ele está ao alcance.
 
 ## Onde mexer
 
@@ -15,16 +16,15 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | --- | --- |
 | Fórmula de custo, preço, lote, formatação de moeda | `js/calculator.js` (puro, sem DOM) |
 | Estoque de rolo, lucro da venda, indicadores do painel | `js/negocio.js` (puro, sem DOM) |
-| Salvar, ler, exportar e importar dados | `js/storage.js` |
+| Salvar, ler, exportar e importar dados (e as fotos, `Storage.fotos`) | `js/storage.js` |
 | Catálogo de temas e troca de tema | `js/theme.js` + `css/themes.css` |
-| Gráfico de rosca da composição do custo | `js/chart.js` |
-| Cache de elementos, navegação entre telas, `UI.recalc()` | `js/ui/core.js` |
+| Cache de elementos, navegação, `UI.recalc()`, ícones, atalhos de período | `js/ui/core.js` |
 | Tela Calculadora: tempo, markup, risco, quantidade, lote | `js/ui/calc.js` |
-| Painel de resultados, detalhamento, copiar orçamento | `js/ui/result.js` |
+| Painel de resultados, composição do preço, copiar orçamento | `js/ui/result.js` |
 | Filamentos usados na peça (linhas multi-material) | `js/ui/material-rows.js` |
 | Tela Impressoras | `js/ui/printers.js` |
 | Tela Estoque (rolos de filamento) | `js/ui/rolos.js` |
-| Tela Produtos | `js/ui/produtos.js` |
+| Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/ui/produtos.js` |
 | Tela Vendas e impressões | `js/ui/vendas.js` |
 | Tela Despesas | `js/ui/despesas.js` |
 | Tela Painel (fechamento do período) | `js/ui/painel.js` |
@@ -41,7 +41,8 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 
 - **Sem build.** Arquivo novo precisa ser declarado no `index.html` como `<script defer>` ou
   `<link>`, e a **ordem importa**: o CSS segue a cascata original e os módulos de `ui/`
-  dependem de `ui/core.js` ter rodado antes.
+  dependem de `ui/core.js` ter rodado antes. Arquivo novo também entra na lista do `sw.js`
+  (e a `VERSAO` de lá sobe), senão o app instalado não o recebe.
 - **Os módulos de `ui/` conversam só pela fachada `UI`.** Nenhum deles chama função interna
   de outro. Para recalcular, `UI.recalc()`. Para trocar de tela, `UI.showView()`. Para avisar
   a pessoa, `UI.flash()`.

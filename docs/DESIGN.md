@@ -105,26 +105,50 @@ Antes de criar qualquer coisa, procure aqui — provavelmente já tem.
 `.three-col`) `.hint` `.divider` `.subheading`
 
 **Ações** · `.btn` com as variações `.btn-primary` `.btn-secondary`
-`.btn-ghost` `.btn-danger` `.btn-icon` `.btn-block` · `.chip` e `.chip-row`
+`.btn-ghost` `.btn-danger` `.btn-icon` `.btn-sm` `.btn-block` · `.chip` e
+`.chip-row` (`.chip-outro` para o "Outro…") · `.toast` (aviso curto, via
+`UI.flash()`, aparece em qualquer tela)
+
+**Campos** · `.input-unidade` (campo com a unidade dentro: g, R$/kg, %, h,
+min) · `.check` (caixa de marcar) · `.stepper` (quantidade)
+
+**Ícones** · SVG de traço reto, nunca emoji. No menu, `.nav-icon` inline no
+`index.html`; em tabelas e botões, `UI.icone("editar" | "excluir" | "fechar" |
+"foto")`, que devolve o SVG com a classe `.icone`. Herdam a cor do texto.
 
 **Dados** · `.tabela` dentro de `.tabela-wrap` (rolagem lateral própria) ·
 `.resumo-linha` com `.resumo-item` (faixa de números no topo) · `.vazio`
-(estado sem dados) · coluna numérica com a classe `.num`
+(estado sem dados) · coluna numérica com a classe `.num` · informação
+secundária numa linha `.sub` dentro da célula, em vez de coluna própria ·
+`.celula-produto` com `.miniatura` (foto do produto)
+
+**Filtros** · `.barra-filtros` com chips de período (`data-periodo`) e
+`.periodo-livre` (De/Até, só no "Outro período"). Ligue com
+`UI.ligarPeriodo()` — é o mesmo em Painel, Vendas e Despesas.
 
 **Estado** · `.selo` nas variações `-ok` `-baixo` `-esgotado` `-venda`
-`-pessoal` `-pago` `-pendente` `-parcial` · `.barra-estoque` com
+`-pessoal` `-pago` `-pendente` `-parcial` `-premium` · `.barra-estoque` com
 `.barra-estoque-fill` e `.nivel-ok|baixo|esgotado`
 
+**Cartões de leitura** · `.item-card` com `.item-card-topo`,
+`.item-card-numeros` e `.item-card-detalhe` (Estoque e Impressoras). Mostram;
+editar abre a janela.
+
 **Painel** · `.painel-destaques` com `.destaque` (número grande) ·
-`.painel-grade` · `.linha-conta` (lista rótulo/valor) · `.barras` (lista com
-barra proporcional) · `.card-largo` (ocupa a grade inteira)
+`.painel-principal` (resultado + "Precisa de atenção") · `.painel-detalhe`
+(`<details>` recolhido) · `.painel-grade` · `.linha-conta` · `.barras`
 
 **Janelas** · `.dlg` + `.dlg-form` + `.dlg-acoes` — usa o `<dialog>` nativo,
-sem biblioteca
+sem biblioteca. Botão de excluir dentro da janela leva `.dlg-excluir` (fica à
+esquerda, longe do Salvar) · `.dlg-foto` (foto grande) · `.foto-campo`
 
-**Calculadora** · `.price-hero` (o preço grande) · `.mini-stat` ·
-`.markup-thermo` (termômetro de margem) · `.breakdown-list` ·
-`.ratio-bar-*` · `.material-row` · `.chart-wrap` e `.chart-legend`
+**Calculadora** · `.secao` (agrupa por espaço e um fio, sem caixa) ·
+`.price-hero` · `.result-acoes` · `.result-stats` · `.composicao-barra`
+(barra empilhada em CSS, cores `--chart-*`) · `.breakdown-list` ·
+`.material-row`
+
+**Borda, fundo e sombra** · borda e fundo só para o que é objeto próprio
+(card, tabela). `--shadow` só no que flutua: janelas, menu de temas, aviso.
 
 ---
 
@@ -136,9 +160,22 @@ Hoje é **só a fonte do sistema**, sem nenhuma fonte externa:
 font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
 ```
 
-Base de 14px no corpo, 16px nos campos do celular (abaixo disso o iPhone dá
-zoom sozinho ao tocar no campo). Números em coluna usam
-`font-variant-numeric: tabular-nums`.
+Seis tamanhos para o app inteiro, como variáveis em `css/base.css` (tamanho
+não é cor, então não mora em `themes.css`):
+
+| Variável | Tamanho | Uso |
+| --- | --- | --- |
+| `--fs-xs` | 12px | rótulo, dica, selo |
+| `--fs-sm` | 13px | tabela, texto secundário |
+| `--fs-md` | 14px | corpo, campo, botão |
+| `--fs-lg` | 17px | título de seção |
+| `--fs-xl` | 22px | título de tela, destaque |
+| `--fs-hero` | 40px | o preço |
+
+Nada de texto de leitura abaixo de 12px. No celular os campos sobem para 16px
+(abaixo disso o iPhone dá zoom sozinho ao tocar no campo). Números em coluna
+usam `font-variant-numeric: tabular-nums`. Foco do teclado sempre visível
+(`:focus-visible`, em `base.css`).
 
 **Se for trocar a fonte:** o CSP não é problema aqui porque o site é servido
 por conta própria, mas lembre que ele precisa **funcionar sem internet** — o

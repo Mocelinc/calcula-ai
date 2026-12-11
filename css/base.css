@@ -1,10 +1,28 @@
 /* =========================================================================
    Calcula.AI — css/base.css · Base
-   Reset, corpo da pagina e utilitarios de acessibilidade.
+   Reset, corpo da pagina, escala de texto e utilitarios de acessibilidade.
    As cores todas vem das variaveis de themes.css.
    ========================================================================= */
 
+/* Escala de texto: seis tamanhos para o app inteiro. Tamanho nao e cor,
+   entao mora aqui e nao em themes.css. */
+:root {
+  --fs-xs: 12px;    /* rotulo, dica, selo        */
+  --fs-sm: 13px;    /* tabela, texto secundario  */
+  --fs-md: 14px;    /* corpo, campo, botao       */
+  --fs-lg: 17px;    /* titulo de secao           */
+  --fs-xl: 22px;    /* titulo de tela, destaque  */
+  --fs-hero: 40px;  /* o preco                   */
+
+  --raio: 10px;
+  --raio-sm: 8px;
+  --largura-tela: 1280px;  /* cabecalho, resumo e tabela terminam na mesma borda */
+}
+
 * { box-sizing: border-box; }
+
+/* "hidden" sempre esconde, mesmo em quem tem display:flex ou grid. */
+[hidden] { display: none !important; }
 
 html, body { height: 100%; margin: 0; padding: 0; }
 
@@ -12,11 +30,16 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.4;
-  min-width: 1100px; /* foco exclusivo em desktop */
+  font-size: var(--fs-md);
+  line-height: 1.45;
   display: flex;
   transition: background-color .2s ease, color .2s ease;
+}
+
+/* Foco sempre visivel para quem navega pelo teclado. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .visually-hidden {
@@ -27,4 +50,6 @@ body {
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

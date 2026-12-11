@@ -1,7 +1,8 @@
 /* =========================================================================
    Calcula.AI — ui/printers.js
    Tela Impressoras: catálogo de máquinas (consumo, valor de compra e vida
-   útil) e o seletor que a calculadora usa. Grava sozinho a cada digitação.
+   útil) e o seletor que a calculadora usa. Cartões só de leitura; editar
+   abre a janela #dlgImpressora.
    Público: UI.Printers.{ load, bind, atual, hint, renderSelect }
    ========================================================================= */
 
@@ -11,6 +12,7 @@ UI.Printers = (() => {
   const escapeHtml = UI.escapeHtml;
 
   let perfis = [];
+  let editando = null;
 
   function load() {
     perfis = Storage.getMachineProfiles();
@@ -37,74 +39,84 @@ UI.Printers = (() => {
   }
 
   function renderList() {
-    el.machineList.innerHTML = perfis.map((p) => `
-      <div class="profile-item" data-id="${p.id}">
-        <div class="profile-item-head">
-          <input type="text" class="pf-nome" value="${escapeHtml(p.nome)}" aria-label="Nome da impressora" />
-          <button type="button" class="btn btn-icon btn-danger pf-del" title="Excluir impressora">🗑️</button>
-        </div>
-        <div class="profile-fields three-col">
-          <label>Consumo (W)
-            <input type="number" class="pf-potencia" min="0" step="1" value="${p.potenciaW}" />
-          </label>
-          <label>Valor de compra (R$)
-            <input type="number" class="pf-valor" min="0" step="0.01" value="${p.valorCompra}" />
-          </label>
-          <label>Vida útil (h)
-            <input type="number" class="pf-vida" min="0" step="1" value="${p.vidaUtilHoras}" />
-          </label>
-        </div>
-        ${p.vidaUtilHoras > 0 ? "" : '<span class="profile-badge">Sem depreciação até definir a vida útil</span>'}
-      </div>
-    `).join("");
+    const moeda = Calculator.formatarMoeda;
+    el.machineList.innerHTML = perfis.map((p) => {
+      const porHora = p.vidaUtilHoras > 0 ? p.valorCompra / p.vidaUtilHoras : 0;
+      return `
+      <article class="item-card" data-id="${p.id}">
+        <header class="item-card-topo">
+          <h3>${escapeHtml(p.nome)}</h3>
+          <button type="button" class="btn btn-ghost btn-sm item-editar">Editar</button>
+        </header>
+        <dl class="item-card-numeros">
+          <div><dt>Consumo</dt><dd>${p.potenciaW} W</dd></div>
+          <div><dt>Valor de compra</dt><dd>${moeda(p.valorCompra)}</dd></div>
+          <div><dt>Vida útil</dt><dd>${p.vidaUtilHoras > 0 ? `${p.vidaUtilHoras.toLocaleString("pt-BR")} h` : "—"}</dd></div>
+          <div><dt>Depreciação</dt><dd>${porHora > 0 ? `${moeda(porHora)}/h` : "—"}</dd></div>
+        </dl>
+        ${p.vidaUtilHoras > 0 ? "" : '<p class="item-card-detalhe">Sem depreciação até você informar a vida útil.</p>'}
+      </article>`;
+    }).join("");
+  }
+
+  // ---------------------------------------------------------------- Janela
+
+  function abrir(p) {
+    editando = p || null;
+    $("tituloImpressora").textContent = p ? "Editar impressora" : "Nova impressora";
+    $("impNome").value = p ? p.nome : "";
+    $("impPotencia").value = p ? p.potenciaW : "";
+    $("impValor").value = p ? p.valorCompra : "";
+    $("impVida").value = p ? p.vidaUtilHoras : 8000;   // estimativa de partida
+    $("btnExcluirImpressora").hidden = !p;
+    $("dlgImpressora").showModal();
+  }
+
+  function salvar(e) {
+    e.preventDefault();
+    const dados = {
+      nome: $("impNome").value.trim() || "Sem nome",
+      potenciaW: Math.max(0, parseFloat($("impPotencia").value) || 0),
+      valorCompra: Math.max(0, parseFloat($("impValor").value) || 0),
+      vidaUtilHoras: Math.max(0, parseFloat($("impVida").value) || 0),
+    };
+    if (editando) Object.assign(editando, dados);
+    else perfis.push({ id: Storage.uid("machine"), ...dados });
+
+    Storage.saveMachineProfiles(perfis);
+    $("dlgImpressora").close();
+    UI.flash(editando ? "Impressora atualizada." : "Impressora cadastrada.");
+    editando = null;
+    renderList();
+    renderSelect();
+    UI.recalc();
+  }
+
+  function excluir() {
+    const profile = editando;
+    if (!profile) return;
+    if (perfis.length <= 1) {
+      alert("Você precisa manter ao menos uma impressora cadastrada.");
+      return;
+    }
+    if (!confirm(`Excluir "${profile.nome}"?`)) return;
+    perfis = perfis.filter((p) => p.id !== profile.id);
+    Storage.saveMachineProfiles(perfis);
+    $("dlgImpressora").close();
+    editando = null;
+    renderList();
+    renderSelect();
+    UI.recalc();
   }
 
   function bind() {
-    $("btnAddMachine").addEventListener("click", () => {
-      perfis.push({
-        id: Storage.uid("machine"),
-        nome: "Nova impressora",
-        potenciaW: 0,
-        valorCompra: 0,
-        vidaUtilHoras: 8000, // estimativa de partida — ajustável
-      });
-      Storage.saveMachineProfiles(perfis);
-      renderList();
-      renderSelect();
-      UI.recalc();
-    });
-
-    // Auto-save: qualquer digitação já grava no localStorage.
-    el.machineList.addEventListener("input", (e) => {
-      const item = e.target.closest(".profile-item");
-      if (!item) return;
-      const profile = perfis.find((p) => p.id === item.dataset.id);
-      if (!profile) return;
-
-      if (e.target.classList.contains("pf-nome")) profile.nome = e.target.value.trim() || "Sem nome";
-      if (e.target.classList.contains("pf-potencia")) profile.potenciaW = Math.max(0, parseFloat(e.target.value) || 0);
-      if (e.target.classList.contains("pf-valor")) profile.valorCompra = Math.max(0, parseFloat(e.target.value) || 0);
-      if (e.target.classList.contains("pf-vida")) profile.vidaUtilHoras = Math.max(0, parseFloat(e.target.value) || 0);
-
-      Storage.saveMachineProfiles(perfis);
-      renderSelect();
-      UI.recalc();
-    });
+    $("btnAddMachine").addEventListener("click", () => abrir(null));
+    $("formImpressora").addEventListener("submit", salvar);
+    $("btnExcluirImpressora").addEventListener("click", excluir);
 
     el.machineList.addEventListener("click", (e) => {
-      if (!e.target.closest(".pf-del")) return;
-      if (perfis.length <= 1) {
-        alert("Você precisa manter ao menos uma impressora cadastrada.");
-        return;
-      }
-      const item = e.target.closest(".profile-item");
-      const profile = perfis.find((p) => p.id === item.dataset.id);
-      if (!confirm(`Excluir "${profile.nome}"?`)) return;
-      perfis = perfis.filter((p) => p.id !== profile.id);
-      Storage.saveMachineProfiles(perfis);
-      renderList();
-      renderSelect();
-      UI.recalc();
+      if (!e.target.closest(".item-editar")) return;
+      abrir(perfis.find((p) => p.id === e.target.closest(".item-card").dataset.id));
     });
   }
 

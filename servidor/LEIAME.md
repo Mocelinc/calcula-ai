@@ -49,6 +49,13 @@ com a hora da última alteração. Quem tiver a hora mais nova vence. São
 dezenas de registros, não milhares — sincronizar item a item seria mais
 código para um problema que não existe nesta escala.
 
+As **fotos dos produtos** viajam à parte, uma por vez, pelas rotas
+`GET/PUT/DELETE /api/foto/{id}`, e ficam na tabela `fotos` do mesmo banco
+(criada sozinha na primeira vez que a API sobe). O navegador já reduz cada
+foto para 600 px em WebP, então são uns 30 a 60 KB cada. Foto não se edita:
+trocar gera um código novo e apaga o antigo. Para receber essas rotas no
+servidor, basta rodar o `atualizar.sh` uma vez.
+
 O limite honesto disso: se você editar a **mesma** coleção nos dois
 aparelhos enquanto um deles está sem rede, a que subir depois sobrescreve
 a outra. Coleções diferentes ao mesmo tempo não se atrapalham.

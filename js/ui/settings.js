@@ -70,9 +70,14 @@ UI.Settings = (() => {
       });
     });
 
-    $("btnExport").addEventListener("click", () => {
-      Storage.downloadExport();
-      UI.flash("Backup exportado.");
+    $("btnExport").addEventListener("click", async () => {
+      $("btnExport").disabled = true;
+      try {
+        await Storage.downloadExport();
+        UI.flash("Backup exportado, com as fotos dos produtos.");
+      } finally {
+        $("btnExport").disabled = false;
+      }
     });
 
     $("btnImportTrigger").addEventListener("click", () => $("btnImportFile").click());
@@ -81,10 +86,11 @@ UI.Settings = (() => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
-          const count = Storage.importAll(JSON.parse(reader.result));
-          alert(`Backup importado (${count} chave(s) restaurada(s)). A página será recarregada.`);
+          const r = await Storage.importAll(JSON.parse(reader.result));
+          const fotos = r.fotos ? ` e ${r.fotos} foto(s)` : "";
+          alert(`Backup importado: ${r.chaves} grupo(s) de dados${fotos}. A página será recarregada.`);
           location.reload();
         } catch (err) {
           alert(`Erro ao importar backup: ${err.message}`);

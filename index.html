@@ -13,8 +13,6 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Calcula.AI" />
 
-<!-- Chart.js via CDN -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
 
 <link rel="stylesheet" href="css/themes.css" />
 <link rel="stylesheet" href="css/base.css" />
@@ -39,48 +37,44 @@
 
   <nav class="side-nav" aria-label="Navegação principal">
     <button type="button" class="nav-item" data-view="painel">
-      <span class="nav-icon">📊</span> Painel
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 21h20"/></svg> Painel
     </button>
     <button type="button" class="nav-item is-active" data-view="calc">
-      <span class="nav-icon">🧮</span> Calculadora
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l3 3v14l-3 3H7l-3-3V5z M8 6h8v4H8z M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Calculadora
     </button>
     <button type="button" class="nav-item" data-view="vendas">
-      <span class="nav-icon">🧾</span> Vendas
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6M9 12h6"/></svg> Vendas
     </button>
     <button type="button" class="nav-item" data-view="filaments">
-      <span class="nav-icon">🧵</span> Estoque
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z M10 9h4l2 2v2l-2 2h-4l-2-2v-2z"/></svg> Estoque
     </button>
     <button type="button" class="nav-item nav-secundario" data-view="despesas">
-      <span class="nav-icon">💸</span> Despesas
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas
     </button>
 
     <span class="nav-grupo">Cadastros</span>
     <button type="button" class="nav-item nav-secundario" data-view="produtos">
-      <span class="nav-icon">📦</span> Produtos
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos
     </button>
     <button type="button" class="nav-item nav-secundario" data-view="printers">
-      <span class="nav-icon">🖨️</span> Impressoras
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras
     </button>
     <button type="button" class="nav-item nav-secundario" data-view="settings">
-      <span class="nav-icon">⚙️</span> Ajustes
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1 M15 4v4M9 10v4M17 16v4"/></svg> Ajustes
     </button>
 
-    <!-- No celular as três de cima viram esta, que abre a tela de menu -->
+    <!-- No celular os cadastros saem das abas e aparecem nesta tela -->
     <button type="button" class="nav-item nav-mais" data-view="mais">
-      <span class="nav-icon">⋯</span> Mais
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h2v2H5z M11 11h2v2h-2z M17 11h2v2h-2z"/></svg> Mais
     </button>
   </nav>
 
   <div class="sidebar-footer">
-    <button type="button" id="btnReset" class="btn btn-ghost btn-block-sm" title="Limpar orçamento atual (Alt+R)">
-      ↺ Novo orçamento
-    </button>
-
     <div class="theme-picker">
       <button type="button" id="btnThemePicker" class="theme-picker-trigger" aria-expanded="false" aria-haspopup="true">
         <span class="theme-dots" id="themeDots"></span>
         <span id="themeCurrentName">Tema</span>
-        <span class="theme-picker-chevron">▾</span>
+        <span class="theme-picker-chevron" aria-hidden="true">▾</span>
       </button>
       <div class="theme-menu" id="themeMenu" hidden></div>
     </div>
@@ -96,19 +90,37 @@
   <section class="view view-calc" id="view-calc">
     <div class="dashboard">
 
-      <!-- ESQUERDA: entradas do orçamento -->
+      <!-- ESQUERDA: entradas do orçamento, na ordem em que se lê o fatiador -->
       <div class="panel panel-controls">
+        <header class="calc-topo">
+          <h2>Orçamento</h2>
+          <button type="button" id="btnReset" class="btn btn-ghost btn-sm" title="Limpar os campos deste orçamento (Alt+R)">Limpar</button>
+        </header>
+
+        <div class="field">
+          <label for="pieceName">Nome da peça</label>
+          <input type="text" id="pieceName" placeholder="ex: Vaso Geométrico" autocomplete="off" />
+        </div>
+
         <form id="calcForm" autocomplete="off">
 
-          <!-- DADOS DA PEÇA (tempo + impressora + filamentos, tudo junto) -->
-          <fieldset class="card">
-            <legend>📦 Dados da peça</legend>
+          <section class="secao" aria-labelledby="tituloPeca">
+            <h3 class="secao-titulo" id="tituloPeca">Peça</h3>
 
             <div class="field-row two-col">
               <div class="field">
-                <label for="tempoImpressao" id="tempoLabel">Tempo de impressão</label>
-                <input type="text" id="tempoImpressao" inputmode="decimal" placeholder="ex: 8,30" value="" />
-                <span class="field-hint" id="tempoHint">= 0h 0min</span>
+                <label for="tempoHoras" id="tempoLabel">Tempo de impressão</label>
+                <div class="tempo-campos">
+                  <div class="input-unidade">
+                    <input type="number" id="tempoHoras" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Horas de impressão" />
+                    <span aria-hidden="true">h</span>
+                  </div>
+                  <div class="input-unidade">
+                    <input type="number" id="tempoMinutos" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Minutos de impressão" />
+                    <span aria-hidden="true">min</span>
+                  </div>
+                </div>
+                <span class="field-hint" id="tempoHint">Copie do fatiador do jeito que aparece lá.</span>
               </div>
               <div class="field">
                 <label for="machineProfileSelect">Impressora</label>
@@ -117,57 +129,38 @@
               </div>
             </div>
 
-            <hr class="divider" />
-
             <div class="row-between">
-              <p class="subheading" id="filamentosSubheading">Filamentos</p>
+              <span class="subheading" id="filamentosSubheading">Filamentos</span>
               <span class="peso-total">Total: <strong id="pesoTotalDisplay">0 g</strong></span>
             </div>
-            <div class="material-row material-row-head" aria-hidden="true">
-              <span>Filamento</span><span>Peso (g)</span><span>R$/kg</span><span></span>
-            </div>
             <div class="material-rows" id="materialRows"><!-- linhas geradas via JS --></div>
-            <button type="button" id="btnAddMaterialRow" class="btn btn-secondary btn-block-sm">＋ Adicionar filamento</button>
-          </fieldset>
+            <button type="button" id="btnAddMaterialRow" class="btn btn-ghost btn-sm">＋ Adicionar filamento</button>
+          </section>
 
-          <!-- MARGEM & RISCO -->
-          <fieldset class="card">
-            <legend>💰 Margem & risco</legend>
-
-            <div class="markup-header">
-              <label for="markupSlider">Markup (margem de lucro)</label>
-              <div class="markup-value-wrap">
-                <input type="number" id="markupNumber" min="0" max="1000" step="1" value="100" class="markup-number" />
-                <span>%</span>
+          <section class="secao" aria-labelledby="tituloMargem">
+            <div class="secao-topo">
+              <h3 class="secao-titulo" id="tituloMargem">Margem de lucro</h3>
+              <span class="selo" id="markupSelo">Saudável</span>
+            </div>
+            <div class="chip-row" id="markupChips" role="group" aria-label="Margem de lucro">
+              <button type="button" class="chip" data-markup="50">50%</button>
+              <button type="button" class="chip" data-markup="75">75%</button>
+              <button type="button" class="chip is-active" data-markup="100">100%</button>
+              <button type="button" class="chip" data-markup="200">200%</button>
+              <button type="button" class="chip chip-outro" id="markupOutro" aria-expanded="false" aria-controls="markupLivre">Outro…</button>
+            </div>
+            <div class="field markup-livre" id="markupLivre" hidden>
+              <label for="markupNumber">Margem personalizada</label>
+              <div class="input-unidade input-curto">
+                <input type="number" id="markupNumber" min="0" max="1000" step="1" value="100" />
+                <span aria-hidden="true">%</span>
               </div>
             </div>
-            <input type="range" id="markupSlider" class="slider" min="0" max="300" step="1" value="100" />
-            <div class="chip-row" id="markupChips">
-              <button type="button" class="chip" data-markup="50">+50%</button>
-              <button type="button" class="chip" data-markup="75">+75%</button>
-              <button type="button" class="chip is-active" data-markup="100">+100%</button>
-              <button type="button" class="chip" data-markup="200">+200%</button>
-            </div>
-            <div class="markup-thermo">
-              <div class="markup-thermo-track">
-                <div class="markup-thermo-marker" id="markupThermoMarker"></div>
-              </div>
-              <span class="markup-thermo-label" id="markupThermoLabel">Saudável</span>
-            </div>
+            <p class="field-hint" id="markupHint">Para cada R$ 1,00 de custo, você ganha R$ 1,00.</p>
+          </section>
 
-            <hr class="divider" />
-
-            <div class="markup-header">
-              <label for="taxaFalhaSlider">Risco de falha</label>
-              <div class="markup-value-wrap">
-                <input type="number" id="taxaFalhaNumber" min="0" max="90" step="1" value="0" class="markup-number warn" />
-                <span>%</span>
-              </div>
-            </div>
-            <input type="range" id="taxaFalhaSlider" class="slider slider-warn" min="0" max="90" step="1" value="0" />
-
-            <hr class="divider" />
-
+          <section class="secao" aria-labelledby="tituloQtd">
+            <h3 class="secao-titulo" id="tituloQtd">Quantidade e perdas</h3>
             <div class="field-row two-col">
               <div class="field">
                 <label for="quantidadePecas">Quantidade de peças</label>
@@ -177,17 +170,18 @@
                   <button type="button" class="stepper-btn" id="btnQtdPlus" aria-label="Aumentar quantidade">＋</button>
                 </div>
               </div>
-              <div class="field field-inline">
-                <label class="checkbox-label" for="precoMarketeiro">
-                  <input type="checkbox" id="precoMarketeiro" />
-                  <span>🏷️ Preço marketeiro</span>
-                </label>
+              <div class="field">
+                <label for="taxaFalhaNumber">Perda por falha</label>
+                <div class="input-unidade">
+                  <input type="number" id="taxaFalhaNumber" min="0" max="90" step="1" value="0" />
+                  <span aria-hidden="true">%</span>
+                </div>
               </div>
             </div>
 
             <div class="field-row" id="modoLoteRow" hidden>
               <div class="field">
-                <label>O tempo e o peso que informei são</label>
+                <span class="label-como">O tempo e o peso que informei são</span>
                 <div class="chip-row" id="modoLoteChips">
                   <button type="button" class="chip is-active" data-modo="peca">de 1 peça</button>
                   <button type="button" class="chip" data-modo="lote">do lote inteiro</button>
@@ -195,75 +189,46 @@
                 <span class="field-hint" id="modoLoteHint"></span>
               </div>
             </div>
-          </fieldset>
+
+            <label class="check" for="precoMarketeiro">
+              <input type="checkbox" id="precoMarketeiro" />
+              <span>Arredondar para preço de vitrine (ex: R$ 44,90)</span>
+            </label>
+          </section>
 
         </form>
       </div>
 
-      <!-- DIREITA: resultado em tempo real (duas colunas quando há espaço) -->
+      <!-- DIREITA: resultado em tempo real, fixo ao rolar -->
       <div class="panel panel-results">
-        <div class="results-col">
-        <div class="card result-summary">
-          <div class="result-piece-name">
-            <label for="pieceName" class="visually-hidden">Nome da peça</label>
-            <input type="text" id="pieceName" placeholder="Nome da peça (ex: Vaso Geométrico)" />
-          </div>
-
+        <div class="card result-card">
           <div class="price-hero">
-            <span class="price-hero-label">Preço sugerido</span>
+            <span class="price-hero-label">Preço por peça</span>
             <span class="price-hero-value" id="outPrecoUnitario">R$ 0,00</span>
-            <span class="price-hero-market" id="outPrecoMarketeiro" hidden></span>
-            <span class="price-hero-sub">por peça · lote <strong id="outTotalQtd">R$ 0,00</strong> (<span id="outQtdLabel">1</span> un.)</span>
+            <span class="price-hero-sub">
+              Lote de <span id="outQtdLabel">1</span> · <strong id="outTotalQtd">R$ 0,00</strong>
+              <span class="price-hero-market" id="outPrecoMarketeiro" hidden></span>
+            </span>
           </div>
 
-          <div class="ratio-bar-wrap">
-            <div class="ratio-bar-track">
-              <div class="ratio-bar-fill" id="ratioBarFill"></div>
-            </div>
-            <span class="ratio-bar-label" id="ratioBarLabel">Custo × lucro no preço</span>
+          <div class="result-acoes">
+            <button type="button" id="btnCopyBudget" class="btn btn-primary">Copiar orçamento</button>
+            <button type="button" id="btnSalvarProduto" class="btn btn-secondary">Salvar como produto</button>
           </div>
 
-          <div class="price-secondary-grid">
-            <div class="mini-stat">
-              <span class="mini-stat-label">Custo unitário</span>
-              <span class="mini-stat-value" id="outCustoTotal">R$ 0,00</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label">Lucro unitário</span>
-              <span class="mini-stat-value success" id="outLucroUnitario">R$ 0,00</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label" id="labelTempoTotal">Tempo de impressão</span>
-              <span class="mini-stat-value" id="outTempoTotal">0h 0min</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label" id="labelPesoTotal">Peso de filamento</span>
-              <span class="mini-stat-value" id="outPesoTotalStat">0 g</span>
-            </div>
-          </div>
+          <dl class="result-stats">
+            <div><dt>Custo</dt><dd id="outCustoTotal">R$ 0,00</dd></div>
+            <div><dt>Lucro</dt><dd class="positivo" id="outLucroUnitario">R$ 0,00</dd></div>
+            <div><dt id="labelTempoTotal">Tempo</dt><dd id="outTempoTotal">0h 0min</dd></div>
+            <div><dt id="labelPesoTotal">Filamento</dt><dd id="outPesoTotalStat">0 g</dd></div>
+          </dl>
 
           <p class="insight-callout" id="insightCallout" hidden></p>
-        </div>
 
-        <div class="card chart-card">
-          <h2>Composição do custo</h2>
-          <div class="chart-wrap">
-            <canvas id="costChart" role="img" aria-label="Gráfico de rosca com a composição do custo"></canvas>
-          </div>
-          <ul class="chart-legend" id="chartLegend"></ul>
-        </div>
-        </div>
-
-        <div class="results-col">
-          <div class="card breakdown-card">
-            <h2>Anatomia do custo</h2>
+          <div class="composicao">
+            <h3 class="secao-titulo">De onde vem o preço</h3>
+            <div class="composicao-barra" id="composicaoBarra" role="img" aria-label="Proporção de cada custo e do lucro no preço"></div>
             <ul class="breakdown-list" id="breakdownList"></ul>
-          </div>
-
-          <div class="card actions-card">
-            <button type="button" id="btnCopyBudget" class="btn btn-primary btn-block">📋 Copiar orçamento</button>
-            <button type="button" id="btnSalvarProduto" class="btn btn-ghost btn-block">📦 Salvar como produto</button>
-            <p class="hint" id="copyFeedback" aria-live="polite"></p>
           </div>
         </div>
       </div>
@@ -278,12 +243,11 @@
     <header class="view-header">
       <div>
         <h2>Impressoras</h2>
-        <p class="hint">Consumo, valor e vida útil de cada máquina. As alterações salvam sozinhas.</p>
+        <p class="hint">Consumo, valor e vida útil de cada máquina. Entram no custo de energia e na depreciação.</p>
       </div>
       <button type="button" id="btnAddMachine" class="btn btn-primary">＋ Adicionar impressora</button>
     </header>
     <div class="profile-list" id="machineList"></div>
-    <p class="hint">Vida útil em <strong>0</strong> = ainda não sei. A depreciação some do cálculo até você preencher.</p>
   </section>
 
   <!-- ---------------------------------------------------------------- -->
@@ -345,28 +309,24 @@
 
     <div class="resumo-linha" id="resumoVendas"></div>
 
-    <div class="filtros" id="filtrosVendas">
-      <label class="field">De
-        <input type="date" id="vendaDe" />
-      </label>
-      <label class="field">Até
-        <input type="date" id="vendaAte" />
-      </label>
-      <label class="field">Tipo
-        <select id="vendaFiltroTipo">
-          <option value="">Todos</option>
-          <option value="venda">Só vendas</option>
-          <option value="pessoal">Só uso pessoal</option>
-        </select>
-      </label>
-      <label class="field">Pagamento
-        <select id="vendaFiltroStatus">
-          <option value="">Todos</option>
-          <option value="pago">Pago</option>
-          <option value="pendente">Pendente</option>
-          <option value="parcial">Parcial</option>
-        </select>
-      </label>
+    <div class="barra-filtros" id="filtrosVendas">
+      <div class="chip-row" id="periodoVendas" role="group" aria-label="Período">
+        <button type="button" class="chip is-active" data-periodo="mes">Este mês</button>
+        <button type="button" class="chip" data-periodo="mes-passado">Mês passado</button>
+        <button type="button" class="chip" data-periodo="ano">Este ano</button>
+        <button type="button" class="chip" data-periodo="tudo">Tudo</button>
+        <button type="button" class="chip chip-outro" data-periodo="outro">Outro período</button>
+      </div>
+      <div class="chip-row" id="filtroVendas" role="group" aria-label="Mostrar">
+        <button type="button" class="chip is-active" data-filtro="">Todas</button>
+        <button type="button" class="chip" data-filtro="venda">Só vendas</button>
+        <button type="button" class="chip" data-filtro="pessoal">Uso pessoal</button>
+        <button type="button" class="chip" data-filtro="receber">A receber</button>
+      </div>
+      <div class="periodo-livre" id="periodoLivreVendas" hidden>
+        <label class="field">De <input type="date" id="vendaDe" /></label>
+        <label class="field">Até <input type="date" id="vendaAte" /></label>
+      </div>
     </div>
 
     <div class="tabela-wrap">
@@ -374,17 +334,14 @@
         <thead>
           <tr>
             <th>Data</th>
-            <th>Tipo</th>
-            <th>Cliente</th>
             <th>Produto</th>
+            <th>Cliente</th>
             <th class="num">Qtd</th>
-            <th>Filamento</th>
-            <th class="num">Peso</th>
             <th class="num">Custo</th>
             <th class="num">Valor</th>
             <th class="num">Lucro</th>
             <th>Pagamento</th>
-            <th></th>
+            <th><span class="visually-hidden">Ações</span></th>
           </tr>
         </thead>
         <tbody id="corpoVendas"></tbody>
@@ -404,10 +361,10 @@
       </div>
     </header>
     <div class="menu-grande">
-      <button type="button" class="menu-item nav-item" data-view="despesas"><span class="nav-icon">💸</span> Despesas</button>
-      <button type="button" class="menu-item nav-item" data-view="produtos"><span class="nav-icon">📦</span> Produtos</button>
-      <button type="button" class="menu-item nav-item" data-view="printers"><span class="nav-icon">🖨️</span> Impressoras</button>
-      <button type="button" class="menu-item nav-item" data-view="settings"><span class="nav-icon">⚙️</span> Ajustes</button>
+      <button type="button" class="menu-item nav-item" data-view="despesas"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas</button>
+      <button type="button" class="menu-item nav-item" data-view="produtos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos</button>
+      <button type="button" class="menu-item nav-item" data-view="printers"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras</button>
+      <button type="button" class="menu-item nav-item" data-view="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1 M15 4v4M9 10v4M17 16v4"/></svg> Ajustes</button>
     </div>
   </section>
 
@@ -425,16 +382,22 @@
 
     <div class="resumo-linha" id="resumoDespesas"></div>
 
-    <div class="filtros">
-      <label class="field">De
-        <input type="date" id="despesaDe" />
-      </label>
-      <label class="field">Até
-        <input type="date" id="despesaAte" />
-      </label>
-      <label class="field">Categoria
+    <div class="barra-filtros">
+      <div class="chip-row" id="periodoDespesas" role="group" aria-label="Período">
+        <button type="button" class="chip is-active" data-periodo="mes">Este mês</button>
+        <button type="button" class="chip" data-periodo="mes-passado">Mês passado</button>
+        <button type="button" class="chip" data-periodo="ano">Este ano</button>
+        <button type="button" class="chip" data-periodo="tudo">Tudo</button>
+        <button type="button" class="chip chip-outro" data-periodo="outro">Outro período</button>
+      </div>
+      <label class="filtro-select">
+        <span>Categoria</span>
         <select id="despesaFiltroCat"><option value="">Todas</option></select>
       </label>
+      <div class="periodo-livre" id="periodoLivreDespesas" hidden>
+        <label class="field">De <input type="date" id="despesaDe" /></label>
+        <label class="field">Até <input type="date" id="despesaAte" /></label>
+      </div>
     </div>
 
     <div class="tabela-wrap">
@@ -444,11 +407,10 @@
             <th>Data</th>
             <th>Descrição</th>
             <th>Categoria</th>
-            <th>Fornecedor</th>
             <th class="num">Qtd</th>
             <th class="num">Valor unit.</th>
             <th class="num">Total</th>
-            <th></th>
+            <th><span class="visually-hidden">Ações</span></th>
           </tr>
         </thead>
         <tbody id="corpoDespesas"></tbody>
@@ -466,76 +428,92 @@
         <h2>Painel</h2>
         <p class="hint">Como o período fechou: o que entrou, o que saiu e o que sobrou.</p>
       </div>
-      <div class="filtros filtros-painel">
-        <label class="field">De
-          <input type="date" id="painelDe" />
-        </label>
-        <label class="field">Até
-          <input type="date" id="painelAte" />
-        </label>
-      </div>
     </header>
 
-    <div class="atalhos-periodo" id="atalhosPeriodo">
-      <button type="button" class="chip" data-periodo="mes">Este mês</button>
-      <button type="button" class="chip" data-periodo="mes-passado">Mês passado</button>
-      <button type="button" class="chip" data-periodo="ano">Este ano</button>
-      <button type="button" class="chip" data-periodo="tudo">Tudo</button>
+    <div class="barra-filtros">
+      <div class="chip-row" id="atalhosPeriodo" role="group" aria-label="Período">
+        <button type="button" class="chip is-active" data-periodo="mes">Este mês</button>
+        <button type="button" class="chip" data-periodo="mes-passado">Mês passado</button>
+        <button type="button" class="chip" data-periodo="ano">Este ano</button>
+        <button type="button" class="chip" data-periodo="tudo">Tudo</button>
+        <button type="button" class="chip chip-outro" data-periodo="outro">Outro período</button>
+      </div>
+      <div class="periodo-livre" id="periodoLivrePainel" hidden>
+        <label class="field">De <input type="date" id="painelDe" /></label>
+        <label class="field">Até <input type="date" id="painelAte" /></label>
+      </div>
     </div>
 
     <div class="painel-destaques" id="painelDestaques"></div>
 
-    <div class="painel-grade">
+    <div class="painel-principal">
       <div class="card">
         <h3>Resultado do período</h3>
         <ul class="linha-conta" id="painelConta"></ul>
       </div>
-      <div class="card">
-        <h3>Comparativo com o período anterior</h3>
-        <ul class="linha-conta" id="painelComparativo"></ul>
-        <p class="hint">Em despesas, variação para cima significa que você gastou mais.</p>
-      </div>
-      <div class="card">
-        <h3>Conferência de custo das vendas</h3>
-        <ul class="linha-conta" id="painelConferencia"></ul>
-        <p class="hint">Compara o custo que a calculadora informou com o filamento que realmente saiu do estoque.</p>
-      </div>
-      <div class="card">
-        <h3>Uso pessoal e testes</h3>
-        <ul class="linha-conta" id="painelPessoal"></ul>
-        <p class="hint">Não entra no faturamento nem no resultado. O rolo já foi lançado como despesa na compra.</p>
-      </div>
-      <div class="card">
-        <h3>Despesas por categoria</h3>
-        <ul class="barras" id="painelCategorias"></ul>
-      </div>
-      <div class="card">
-        <h3>Produtos que mais deram lucro</h3>
-        <ul class="barras" id="painelRanking"></ul>
-      </div>
-      <div class="card">
-        <h3>Estoque que precisa de atenção</h3>
-        <ul class="barras" id="painelEstoque"></ul>
-      </div>
-      <div class="card card-largo">
-        <h3>Resumo mensal</h3>
-        <div class="tabela-wrap">
-          <table class="tabela">
-            <thead>
-              <tr>
-                <th>Mês</th>
-                <th class="num">Receitas</th>
-                <th class="num">Custo das peças</th>
-                <th class="num">Despesas</th>
-                <th class="num">Resultado</th>
-                <th class="num">Filamento</th>
-              </tr>
-            </thead>
-            <tbody id="painelMensal"></tbody>
-          </table>
-        </div>
+      <div class="card card-atencao" id="cardAtencao">
+        <h3>Precisa de atenção</h3>
+        <ul class="lista-atencao" id="painelAtencao"></ul>
       </div>
     </div>
+
+    <details class="painel-detalhe">
+      <summary>Produtos e categorias</summary>
+      <div class="painel-grade">
+        <div class="card">
+          <h3>Produtos que mais deram lucro</h3>
+          <ul class="barras" id="painelRanking"></ul>
+        </div>
+        <div class="card">
+          <h3>Despesas por categoria</h3>
+          <ul class="barras" id="painelCategorias"></ul>
+        </div>
+        <div class="card">
+          <h3>Estoque que precisa de atenção</h3>
+          <ul class="barras" id="painelEstoque"></ul>
+        </div>
+      </div>
+    </details>
+
+    <details class="painel-detalhe">
+      <summary>Comparativo, conferência e uso pessoal</summary>
+      <div class="painel-grade">
+        <div class="card">
+          <h3>Comparativo com o período anterior</h3>
+          <ul class="linha-conta" id="painelComparativo"></ul>
+          <p class="hint">Em despesas, variação para cima significa que você gastou mais.</p>
+        </div>
+        <div class="card">
+          <h3>Conferência de custo das vendas</h3>
+          <ul class="linha-conta" id="painelConferencia"></ul>
+          <p class="hint">Compara o custo que a calculadora informou com o filamento que realmente saiu do estoque.</p>
+        </div>
+        <div class="card">
+          <h3>Uso pessoal e testes</h3>
+          <ul class="linha-conta" id="painelPessoal"></ul>
+          <p class="hint">Não entra no faturamento nem no resultado. O rolo já foi lançado como despesa na compra.</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="painel-detalhe">
+      <summary>Resumo mensal</summary>
+      <div class="tabela-wrap">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th>Mês</th>
+              <th class="num">Receitas</th>
+              <th class="num">Custo das peças</th>
+              <th class="num">Despesas</th>
+              <th class="num">Resultado</th>
+              <th class="num">Filamento</th>
+            </tr>
+          </thead>
+          <tbody id="painelMensal"></tbody>
+        </table>
+      </div>
+    </details>
   </section>
 
   <!-- ---------------------------------------------------------------- -->
@@ -551,7 +529,7 @@
 
     <div class="settings-grid">
       <fieldset class="card">
-        <legend>🧵 Estoque</legend>
+        <legend>Estoque</legend>
         <div class="field-row two-col">
           <div class="field">
             <label for="limiteEstoqueBaixo">Estoque baixo abaixo de (%)</label>
@@ -566,7 +544,7 @@
       </fieldset>
 
       <fieldset class="card">
-        <legend>⚡ Energia</legend>
+        <legend>Energia</legend>
         <div class="field-row">
           <div class="field">
             <label for="valorKwh">Valor do kWh (R$)</label>
@@ -577,7 +555,7 @@
       </fieldset>
 
       <fieldset class="card">
-        <legend>🛠️ Mão de obra & extras</legend>
+        <legend>Mão de obra e extras</legend>
         <div class="field-row two-col">
           <div class="field">
             <label for="prepMinutos">Preparo / pós-processamento (min)</label>
@@ -601,19 +579,19 @@
       </fieldset>
 
       <fieldset class="card">
-        <legend>🔄 Servidor de casa</legend>
+        <legend>Servidor de casa</legend>
         <p class="estado-sync" id="estadoSync">Verificando…</p>
         <div class="field-row two-col">
-          <button type="button" id="btnSincronizar" class="btn btn-secondary">🔄 Sincronizar agora</button>
+          <button type="button" id="btnSincronizar" class="btn btn-secondary">Sincronizar agora</button>
         </div>
         <p class="hint">Com o servidor ao alcance, o que você lança no celular aparece no PC e vice-versa. Sem ele, o aparelho trabalha sozinho e manda quando o servidor voltar.</p>
       </fieldset>
 
       <fieldset class="card">
-        <legend>🗄️ Backup de dados</legend>
+        <legend>Backup de dados</legend>
         <div class="field-row two-col">
-          <button type="button" id="btnExport" class="btn btn-secondary">⬇️ Exportar dados</button>
-          <button type="button" id="btnImportTrigger" class="btn btn-secondary">⬆️ Importar dados</button>
+          <button type="button" id="btnExport" class="btn btn-secondary">Exportar dados</button>
+          <button type="button" id="btnImportTrigger" class="btn btn-secondary">Importar dados</button>
           <input type="file" id="btnImportFile" accept="application/json" hidden />
         </div>
         <p class="hint">Gera/lê um arquivo <code>.json</code> com todos os seus perfis e configurações salvos no navegador.</p>
@@ -623,11 +601,30 @@
 
 </main>
 
+<!-- Aviso curto que aparece em qualquer tela ("Registro salvo.", "Orçamento copiado!") -->
+<p class="toast" id="copyFeedback" role="status" aria-live="polite"></p>
+
 <!-- ======================= JANELAS DE CADASTRO ======================= -->
 
 <dialog class="dlg" id="dlgProduto">
   <form class="dlg-form" id="formProduto">
     <h3 id="tituloProduto">Novo produto</h3>
+
+    <div class="foto-campo" id="campoFoto">
+      <button type="button" class="foto-alvo" id="fotoAlvo" aria-label="Escolher foto do produto">
+        <img id="fotoPrevia" alt="Prévia da foto do produto" hidden />
+        <span class="foto-vazia" id="fotoVazia"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2-3h4l2 3h5v14H3z M12 9l4 4-4 4-4-4z"/></svg><span>Escolher foto<br />ou arrastar aqui</span></span>
+      </button>
+      <div class="foto-info">
+        <span class="label-como">Foto do produto <span class="opcional">(opcional)</span></span>
+        <div class="foto-botoes">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnEscolherFoto">Escolher foto</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-danger" id="btnRemoverFoto" hidden>Remover</button>
+        </div>
+        <span class="field-hint" id="fotoHint">JPG, PNG ou WebP. Dá para arrastar o arquivo ou colar com Ctrl+V.</span>
+        <input type="file" id="fotoArquivo" accept="image/jpeg,image/png,image/webp,image/*" hidden />
+      </div>
+    </div>
 
     <div class="field">
       <label for="prodNome">Nome do produto</label>
@@ -697,7 +694,10 @@
     <div class="field-row two-col">
       <div class="field">
         <label for="vendaProduto">Produto</label>
-        <select id="vendaProduto"></select>
+        <div class="produto-com-foto">
+          <span id="vendaProdutoFoto"></span>
+          <select id="vendaProduto"></select>
+        </div>
       </div>
       <div class="field">
         <label for="vendaCliente">Cliente</label>
@@ -802,11 +802,123 @@
   </form>
 </dialog>
 
+<dialog class="dlg dlg-foto" id="dlgFoto" aria-labelledby="tituloFoto">
+  <div class="dlg-foto-corpo">
+    <div class="dlg-foto-topo">
+      <h3 id="tituloFoto">Foto do produto</h3>
+      <button type="button" class="btn btn-icon btn-ghost" data-fechar aria-label="Fechar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"/></svg></button>
+    </div>
+    <img id="fotoGrande" alt="" />
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlgRolo">
+  <form class="dlg-form" id="formRolo">
+    <h3 id="tituloRolo">Novo rolo</h3>
+
+    <div class="field">
+      <label for="roloNome">Nome do rolo</label>
+      <input type="text" id="roloNome" required placeholder="ex: PETG Preto" />
+    </div>
+
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="roloMaterial">Material</label>
+        <input type="text" id="roloMaterial" placeholder="PLA" />
+      </div>
+      <div class="field">
+        <label for="roloCor">Cor</label>
+        <input type="text" id="roloCor" placeholder="Preto" />
+      </div>
+      <div class="field">
+        <label for="roloMarca">Marca</label>
+        <input type="text" id="roloMarca" placeholder="Voolt3D" />
+      </div>
+    </div>
+
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="roloPeso">Peso do rolo</label>
+        <div class="input-unidade">
+          <input type="number" id="roloPeso" min="0" step="1" value="1000" />
+          <span aria-hidden="true">g</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="roloCusto">Valor pago</label>
+        <div class="input-unidade">
+          <input type="number" id="roloCusto" min="0" step="0.01" value="0" />
+          <span aria-hidden="true">R$</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="roloData">Data da compra</label>
+        <input type="date" id="roloData" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="roloFornecedor">Fornecedor</label>
+      <input type="text" id="roloFornecedor" placeholder="ex: Mercado Livre" />
+    </div>
+
+    <p class="hint">O peso restante não se digita: ele desconta sozinho o que as impressões registradas consumiram.</p>
+
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost btn-danger dlg-excluir" id="btnExcluirRolo" hidden>Excluir rolo</button>
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary">Salvar rolo</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgImpressora">
+  <form class="dlg-form" id="formImpressora">
+    <h3 id="tituloImpressora">Nova impressora</h3>
+
+    <div class="field">
+      <label for="impNome">Nome da impressora</label>
+      <input type="text" id="impNome" required placeholder="ex: Bambu Lab A1 mini" />
+    </div>
+
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="impPotencia">Consumo</label>
+        <div class="input-unidade">
+          <input type="number" id="impPotencia" min="0" step="1" value="0" />
+          <span aria-hidden="true">W</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="impValor">Valor de compra</label>
+        <div class="input-unidade">
+          <input type="number" id="impValor" min="0" step="0.01" value="0" />
+          <span aria-hidden="true">R$</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="impVida">Vida útil</label>
+        <div class="input-unidade">
+          <input type="number" id="impVida" min="0" step="1" value="8000" />
+          <span aria-hidden="true">h</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="hint">Vida útil em 0 = ainda não sei. A depreciação some do cálculo até você preencher.</p>
+
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost btn-danger dlg-excluir" id="btnExcluirImpressora" hidden>Excluir impressora</button>
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary">Salvar impressora</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="js/storage.js" defer></script>
 <script src="js/theme.js" defer></script>
 <script src="js/calculator.js" defer></script>
 <script src="js/negocio.js" defer></script>
-<script src="js/chart.js" defer></script>
 <script src="js/ui/core.js" defer></script>
 <script src="js/ui/printers.js" defer></script>
 <script src="js/ui/rolos.js" defer></script>
