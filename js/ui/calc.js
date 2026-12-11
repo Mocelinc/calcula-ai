@@ -1,7 +1,7 @@
 /* =========================================================================
    Calcula.AI — ui/calc.js
-   As entradas da calculadora: campo de tempo, markup, risco de falha,
-   quantidade, modo de lote e o botão de limpar. Monta o objeto que vai
+   As entradas da calculadora: tempo (horas e minutos), margem de lucro,
+   perda por falha, quantidade, modo de lote e o botão de limpar. Monta o objeto que vai
    para o Calculator; quem exibe o resultado é ui/result.js.
    Público: UI.Calc.{ bind, start, entrada, syncMarkup, syncLote, tempoHint }
    ========================================================================= */
@@ -11,87 +11,75 @@ UI.Calc = (() => {
   const $ = UI.$;
   const numVal = UI.numVal;
 
-  // ------------------------------------------------ Tempo (campo unificado)
+  // ---------------------------------------------------- Tempo (h + min)
+  // Dois campos, do jeito que o fatiador mostra ("8h 30m"). Minutos acima
+  // de 59 transbordam para a hora seguinte ("2h 75min" vira 3h 15min).
 
-  /**
-   * Aceita os formatos que a pessoa naturalmente digitaria:
-   *   "8"        -> 8h 00min
-   *   "8,30"     -> 8h 30min      (mesma coisa com "8.30" ou "8:30")
-   *   "8,5"      -> 8h 05min      (dígitos após o separador são minutos literais)
-   *   "90min"    -> 1h 30min      (só minutos)
-   * @returns {{horas:number, minutos:number}}
-   */
-  function parseTempo(texto) {
-    const bruto = String(texto || "").trim().toLowerCase();
-    if (!bruto) return { horas: 0, minutos: 0 };
-
-    // Só minutos: "90min", "90m"
-    const soMinutos = bruto.match(/^(\d+(?:[.,]\d+)?)\s*m(?:in)?$/);
-    if (soMinutos) {
-      const min = Math.round(parseFloat(soMinutos[1].replace(",", ".")));
-      return { horas: Math.floor(min / 60), minutos: min % 60 };
-    }
-
-    const partes = bruto.replace(/\s|h/g, "").split(/[.,:]/);
-    const horas = Math.max(0, parseInt(partes[0], 10) || 0);
-    if (partes.length < 2 || partes[1] === "") return { horas, minutos: 0 };
-
-    // Minutos acima de 59 transbordam para a hora seguinte em vez de serem
-    // descartados ("2,75" vira 3h15min, não 2h59min).
-    const total = horas * 60 + Math.max(0, parseInt(partes[1], 10) || 0);
+  function lerTempo() {
+    const h = Math.max(0, Math.floor(numVal("tempoHoras")));
+    const m = Math.max(0, Math.floor(numVal("tempoMinutos")));
+    const total = h * 60 + m;
     return { horas: Math.floor(total / 60), minutos: total % 60 };
   }
 
   function bindTempoField() {
-    el.tempoImpressao.addEventListener("input", () => {
-      tempoHint();
-      UI.recalc();
+    [el.tempoHoras, el.tempoMinutos].forEach((campo) => {
+      campo.addEventListener("input", () => { tempoHint(); UI.recalc(); });
     });
-    // Ao sair do campo, normaliza o texto para o formato canônico "8:30".
-    el.tempoImpressao.addEventListener("blur", () => {
-      const { horas, minutos } = parseTempo(el.tempoImpressao.value);
-      if (horas === 0 && minutos === 0) { el.tempoImpressao.value = ""; }
-      else { el.tempoImpressao.value = `${horas}:${String(minutos).padStart(2, "0")}`; }
+    // Ao sair, acerta os minutos que passaram de 59.
+    el.tempoMinutos.addEventListener("blur", () => {
+      const { horas, minutos } = lerTempo();
+      if (numVal("tempoMinutos") > 59) {
+        el.tempoHoras.value = horas;
+        el.tempoMinutos.value = minutos;
+      }
       tempoHint();
     });
   }
 
   function tempoHint() {
-    const { horas, minutos } = parseTempo(el.tempoImpressao.value);
-    el.tempoHint.textContent = `= ${horas}h ${minutos}min`;
+    const { horas, minutos } = lerTempo();
+    el.tempoHint.textContent = horas || minutos
+      ? `= ${horas}h ${String(minutos).padStart(2, "0")}min`
+      : "Copie do fatiador do jeito que aparece lá.";
   }
 
-  // ------------------------------------------------------------- Markup UI
+  // ------------------------------------------------------- Margem de lucro
+  // Chips para os valores comuns; "Outro…" abre o campo livre. O campo
+  // numérico é a fonte da verdade — os chips só escrevem nele.
 
-  /** @param {"slider"|"number"|"chip"|"init"} source */
+  const FAIXAS = [
+    { ate: 30, selo: "selo-esgotado", nome: "Baixa" },
+    { ate: 80, selo: "selo-baixo", nome: "Moderada" },
+    { ate: 150, selo: "selo-ok", nome: "Saudável" },
+    { ate: Infinity, selo: "selo-premium", nome: "Premium" },
+  ];
+
+  /** @param {"number"|"chip"|"init"} source */
   function syncMarkup(value, source) {
     const v = Math.max(0, Number.isFinite(value) ? value : 0);
-    if (source !== "slider") el.markupSlider.value = Math.min(v, parseFloat(el.markupSlider.max));
     if (source !== "number") el.markupNumber.value = v;
-    el.markupChips.querySelectorAll(".chip").forEach((chip) => {
-      chip.classList.toggle("is-active", parseFloat(chip.dataset.markup) === v);
+
+    let algumChip = false;
+    el.markupChips.querySelectorAll(".chip[data-markup]").forEach((chip) => {
+      const ativo = parseFloat(chip.dataset.markup) === v;
+      chip.classList.toggle("is-active", ativo);
+      if (ativo) algumChip = true;
     });
-    updateMarkupThermo(v);
-  }
+    // Valor fora dos atalhos: o campo livre fica aberto e o "Outro…" aceso.
+    const livre = !algumChip || !el.markupLivre.hidden && source === "number";
+    el.markupLivre.hidden = !livre;
+    el.markupOutro.classList.toggle("is-active", livre);
+    el.markupOutro.setAttribute("aria-expanded", String(livre));
 
-  function updateMarkupThermo(v) {
-    const max = parseFloat(el.markupSlider.max);
-    el.markupThermoMarker.style.left = `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-
-    let tier, label;
-    if (v < 30) { tier = "tier-low"; label = "Baixa"; }
-    else if (v < 80) { tier = "tier-mid"; label = "Moderada"; }
-    else if (v < 150) { tier = "tier-healthy"; label = "Saudável"; }
-    else { tier = "tier-premium"; label = "Premium"; }
-    el.markupThermoLabel.textContent = label;
-    el.markupThermoLabel.className = `markup-thermo-label ${tier}`;
+    const faixa = FAIXAS.find((f) => v < f.ate);
+    el.markupSelo.className = `selo ${faixa.selo}`;
+    el.markupSelo.textContent = faixa.nome;
+    const ganho = Calculator.formatarMoeda(v / 100);
+    el.markupHint.textContent = `Para cada R$ 1,00 de custo, você ganha ${ganho}.`;
   }
 
   function bindMarkupControls() {
-    el.markupSlider.addEventListener("input", () => {
-      syncMarkup(parseFloat(el.markupSlider.value), "slider");
-      UI.recalc();
-    });
     el.markupNumber.addEventListener("input", () => {
       syncMarkup(parseFloat(el.markupNumber.value), "number");
       UI.recalc();
@@ -99,6 +87,15 @@ UI.Calc = (() => {
     el.markupChips.addEventListener("click", (e) => {
       const chip = e.target.closest(".chip");
       if (!chip) return;
+      if (chip === el.markupOutro) {
+        el.markupLivre.hidden = false;
+        el.markupOutro.classList.add("is-active");
+        el.markupOutro.setAttribute("aria-expanded", "true");
+        el.markupChips.querySelectorAll(".chip[data-markup]").forEach((c) => c.classList.remove("is-active"));
+        el.markupNumber.focus();
+        el.markupNumber.select();
+        return;
+      }
       syncMarkup(parseFloat(chip.dataset.markup), "chip");
       UI.recalc();
     });
@@ -106,24 +103,11 @@ UI.Calc = (() => {
 
   function currentMarkupPct() { return numVal("markupNumber"); }
 
-  // ---------------------------------------------------------- Taxa de falha
+  // ---------------------------------------------------------- Perda por falha
 
-  function syncTaxaFalha(value, source) {
-    const max = parseFloat(el.taxaFalhaSlider.max);
-    const v = Math.max(0, Math.min(max, Number.isFinite(value) ? value : 0));
-    if (source !== "slider") el.taxaFalhaSlider.value = v;
-    if (source !== "number") el.taxaFalhaNumber.value = v;
-  }
-
-  function bindTaxaFalhaControls() {
-    el.taxaFalhaSlider.addEventListener("input", () => {
-      syncTaxaFalha(parseFloat(el.taxaFalhaSlider.value), "slider");
-      UI.recalc();
-    });
-    el.taxaFalhaNumber.addEventListener("input", () => {
-      syncTaxaFalha(parseFloat(el.taxaFalhaNumber.value), "number");
-      UI.recalc();
-    });
+  function syncTaxaFalha(value) {
+    const v = Math.max(0, Math.min(90, Number.isFinite(value) ? value : 0));
+    el.taxaFalhaNumber.value = v;
   }
 
   // ---------------------------------------------- Quantidade e modo de lote
@@ -156,8 +140,8 @@ UI.Calc = (() => {
 
     el.tempoLabel.textContent = modoLote ? "Tempo de impressão (do lote)" : "Tempo de impressão";
     el.filamentosSubheading.textContent = modoLote ? "Filamentos (do lote)" : "Filamentos";
-    el.labelTempoTotal.textContent = modoLote ? "Tempo do lote" : "Tempo de impressão";
-    el.labelPesoTotal.textContent = modoLote ? "Filamento do lote" : "Peso de filamento";
+    el.labelTempoTotal.textContent = modoLote ? "Tempo do lote" : "Tempo";
+    el.labelPesoTotal.textContent = modoLote ? "Filamento do lote" : "Filamento";
     el.modoLoteHint.textContent = modoLote
       ? `Filamento, energia, depreciação e preparo divididos entre ${qtd} peças. Embalagem continua por peça.`
       : "Cada peça é uma impressão separada, com tempo e filamento próprios.";
@@ -178,7 +162,7 @@ UI.Calc = (() => {
 
   function entrada() {
     const machine = UI.Printers.atual() || {};
-    const tempo = parseTempo(el.tempoImpressao.value);
+    const tempo = lerTempo();
     return {
       materiais: UI.MaterialRows.ler(),
       tempoHoras: tempo.horas,
@@ -206,10 +190,11 @@ UI.Calc = (() => {
       if (!confirm("Limpar os campos do orçamento atual? Impressoras, filamentos e ajustes não são apagados.")) return;
       $("calcForm").reset();
       el.pieceName.value = "";
-      el.tempoImpressao.value = "";
+      el.tempoHoras.value = "";
+      el.tempoMinutos.value = "";
       tempoHint();
       syncMarkup(100, "init");
-      syncTaxaFalha(0, "init");
+      syncTaxaFalha(0);
       modoLote = false;
       syncLote();
       UI.MaterialRows.reset();
@@ -235,7 +220,6 @@ UI.Calc = (() => {
   function bind() {
     bindTempoField();
     bindMarkupControls();
-    bindTaxaFalhaControls();
     bindQuantityStepper();
     bindModoLote();
     bindReset();

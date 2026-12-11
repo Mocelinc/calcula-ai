@@ -48,19 +48,69 @@ const UI = (() => {
 
   function cacheElements() {
     [
-      "tempoImpressao", "tempoHint", "tempoLabel", "machineProfileSelect", "machineHint",
+      "tempoHoras", "tempoMinutos", "tempoHint", "tempoLabel", "machineProfileSelect", "machineHint",
       "materialRows", "pesoTotalDisplay", "filamentosSubheading",
       "modoLoteRow", "modoLoteChips", "modoLoteHint",
       "labelTempoTotal", "labelPesoTotal",
       "valorKwh", "prepMinutos", "valorHora", "custoEmbalagem", "custosExtras",
-      "taxaFalhaSlider", "taxaFalhaNumber",
-      "markupSlider", "markupNumber", "markupChips", "markupThermoMarker", "markupThermoLabel",
+      "taxaFalhaNumber",
+      "markupNumber", "markupChips", "markupOutro", "markupLivre", "markupSelo", "markupHint",
       "quantidadePecas", "precoMarketeiro", "pieceName",
       "outPrecoUnitario", "outPrecoMarketeiro", "outCustoTotal", "outLucroUnitario",
-      "outTempoTotal", "outPesoTotalStat", "ratioBarFill", "ratioBarLabel", "insightCallout",
+      "outTempoTotal", "outPesoTotalStat", "insightCallout",
       "outQtdLabel", "outTotalQtd", "breakdownList", "copyFeedback",
       "machineList", "materialList",
     ].forEach((id) => { el[id] = $(id); });
+  }
+
+  // -------------------------------------------------------------- Período
+  // Painel, Vendas e Despesas usam os mesmos atalhos (este mês, mês passado,
+  // este ano, tudo, outro período). Datas no fuso de quem está usando.
+
+  function isoLocal(d) {
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function intervalo(qual) {
+    const hoje = new Date();
+    let inicio, fim = hoje;
+    if (qual === "mes") inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    else if (qual === "mes-passado") {
+      inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+      fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
+    } else if (qual === "ano") inicio = new Date(hoje.getFullYear(), 0, 1);
+    else inicio = new Date(2000, 0, 1);
+    return { de: isoLocal(inicio), ate: isoLocal(fim) };
+  }
+
+  /**
+   * Liga uma fileira de chips de período aos campos De/Até. "Outro período"
+   * só mostra os campos; os outros preenchem e avisam quem precisa.
+   * @returns {(qual:string) => void} função para escolher um período
+   */
+  function ligarPeriodo({ chips, de, ate, livre, aoMudar }) {
+    function escolher(qual, avisar = true) {
+      chips.querySelectorAll(".chip[data-periodo]").forEach((c) => {
+        c.classList.toggle("is-active", c.dataset.periodo === qual);
+      });
+      livre.hidden = qual !== "outro";
+      if (qual !== "outro") {
+        const r = intervalo(qual);
+        de.value = r.de;
+        ate.value = r.ate;
+      } else {
+        de.focus();
+      }
+      if (avisar) aoMudar();
+    }
+    chips.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip[data-periodo]");
+      if (chip) escolher(chip.dataset.periodo);
+    });
+    [de, ate].forEach((campo) => campo.addEventListener("change", aoMudar));
+    if (!de.value) escolher("mes", false);
+    return escolher;
   }
 
   // ------------------------------------------------------------ Navegação
@@ -96,10 +146,26 @@ const UI = (() => {
 
   // --------------------------------------------------------------- Avisos
 
+  /** Aviso curto no canto da tela; aparece em qualquer tela. */
   function flash(msg) {
     el.copyFeedback.textContent = msg;
+    el.copyFeedback.classList.add("is-visivel");
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { el.copyFeedback.textContent = ""; }, 3500);
+    flashTimer = setTimeout(() => { el.copyFeedback.classList.remove("is-visivel"); }, 3500);
+  }
+
+  /**
+   * Ícones de traço reto, no desenho da marca. Herdam a cor do texto, então
+   * acompanham os 8 temas. Uso: UI.icone("editar").
+   */
+  const ICONES = {
+    editar: "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
+    excluir: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
+    fechar: "M6 6l12 12 M18 6L6 18",
+    foto: "M3 6h5l2-3h4l2 3h5v14H3z M12 9l4 4-4 4-4-4z",
+  };
+  function icone(nome) {
+    return `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>`;
   }
 
   /** Porta de entrada única para "recalcule tudo". */
@@ -163,12 +229,11 @@ const UI = (() => {
     UI.Settings.bind();
     bindLiveRecalculation();
 
-    document.addEventListener("calculaai:themechange", () => CostChart.refreshColors());
-
     UI.Settings.mostrarSync();
     recalc();
   }
 
-  return { el, $, numVal, escapeHtml, formatGramas, formatTempo, showView, flash,
+  return { el, $, numVal, escapeHtml, formatGramas, formatTempo, showView, flash, icone,
+           isoLocal, ligarPeriodo,
            recalc, recarregarDados, init };
 })();

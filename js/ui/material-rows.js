@@ -24,9 +24,15 @@ UI.MaterialRows = (() => {
     row.dataset.basePreco = String(base);
     row.innerHTML = `
       <select class="material-row-select" aria-label="Filamento desta linha">${UI.Rolos.opcoesHtml(profileId)}</select>
-      <input type="number" class="material-row-peso" min="0" step="0.1" value="${pesoG}" aria-label="Peso deste filamento (g)" />
-      <input type="number" class="material-row-preco" min="0" step="0.01" value="${preco}" aria-label="Preço por quilo deste filamento" />
-      <button type="button" class="btn btn-icon btn-danger material-row-remove" title="Remover filamento">🗑️</button>
+      <div class="input-unidade">
+        <input type="number" class="material-row-peso" min="0" step="0.1" value="${pesoG}" aria-label="Peso deste filamento, em gramas" />
+        <span aria-hidden="true">g</span>
+      </div>
+      <div class="input-unidade">
+        <input type="number" class="material-row-preco" min="0" step="0.01" value="${preco}" aria-label="Preço por quilo deste filamento, em reais" />
+        <span aria-hidden="true">R$/kg</span>
+      </div>
+      <button type="button" class="btn btn-icon btn-ghost material-row-remove" title="Remover filamento" aria-label="Remover filamento">${UI.icone("fechar")}</button>
     `;
     el.materialRows.appendChild(row);
     marcarPrecoEditado(row);

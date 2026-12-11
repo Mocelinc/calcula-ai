@@ -12,7 +12,6 @@
   /* ---------------------------------------------------------- Esqueleto */
   html, body { height: auto; }
   body {
-    min-width: 0;              /* desktop trava em 1100px; no celular, nao */
     display: block;
     padding-bottom: 68px;      /* espaco para a barra de abas fixa */
   }
@@ -62,7 +61,8 @@
     text-align: center;
     border-radius: 10px;
   }
-  .nav-icon { font-size: 19px; }
+  .nav-icon { width: 20px; height: 20px; }
+  .nav-item.is-active { background: color-mix(in srgb, var(--primary) 16%, transparent); }
 
   /* O seletor de temas fica no canto do cabecalho, so com as amostras */
   .sidebar-footer { flex-direction: row; align-items: center; gap: 6px; }
@@ -105,20 +105,18 @@
   .btn-icon { min-width: 42px; }
 
   /* Linha de filamento: o nome ocupa a linha inteira, peso e preco embaixo */
-  .material-row { grid-template-columns: 1fr 1fr auto; gap: 7px; }
+  .material-row { grid-template-columns: 1fr 1fr 42px; gap: 7px; }
   .material-row-select { grid-column: 1 / -1; }
-  .material-row-head { display: none; }
+  .tempo-campos { grid-template-columns: 1fr 1fr; }
 
-  /* --------------------------------------------------- Resultado e graf. */
-  .price-secondary-grid { grid-template-columns: 1fr; }
-  .chart-wrap { max-width: 100%; height: 190px; }
-  .chart-legend { grid-template-columns: 1fr 1fr; }
+  /* ---------------------------------------------------------- Resultado */
+  .result-card { padding: 18px 16px; }
+  .result-stats { grid-template-columns: 1fr 1fr; }
+  .result-acoes { grid-template-columns: 1fr; }
+  .price-hero-value { font-size: 34px; }
 
-  /* Markup: o termometro e os chips ganham espaco */
-  .markup-thermo { flex-wrap: wrap; gap: 7px; }
-  .markup-thermo-label { min-width: 0; }
   .chip-row { gap: 7px; }
-  .chip { padding: 8px 12px; }
+  .chip { min-height: 42px; padding: 8px 14px; }
 
   /* ------------------------------------------------ Telas de lista */
   .profile-fields.two-col,
@@ -134,8 +132,14 @@
   .resumo-linha { grid-template-columns: 1fr 1fr; }
   .resumo-item strong { font-size: 15px; }
 
-  .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .filtros .field { min-width: 0; }
+  .barra-filtros { gap: 10px; }
+  .periodo-livre .field { width: auto; flex: 1; }
+  .filtro-select { width: 100%; }
+  .filtro-select select { flex: 1; }
+  .painel-principal { grid-template-columns: 1fr; }
+  .foto-campo { grid-template-columns: 96px 1fr; gap: 12px; }
+  .foto-alvo { width: 96px; height: 96px; }
+  .toast { left: 12px; right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); max-width: none; }
 
   /* A tabela rola de lado dentro da moldura, sem empurrar a página */
   .tabela { font-size: 12px; }
@@ -153,5 +157,4 @@
   .brand-logo .marca { max-width: 112px; }
   .material-row { gap: 6px; }
   .sidebar { gap: 7px; padding: 8px 9px; }
-  .sidebar-footer .btn { padding: 8px 10px; font-size: 12px; }
 }

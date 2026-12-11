@@ -1,7 +1,8 @@
 /* =========================================================================
    Calcula.AI — ui/result.js
    O painel de resultados: dispara o cálculo, escreve os números na tela,
-   monta o detalhamento de custos e o texto do "Copiar orçamento".
+   monta a composição do preço (barra empilhada + lista, sem biblioteca)
+   e o texto do "Copiar orçamento".
    Todo mundo chega aqui por UI.recalc().
    Público: UI.Result.{ bind, recalcular, ultimo }
    ========================================================================= */
@@ -24,7 +25,7 @@ UI.Result = (() => {
 
     if (input.precoMarketeiro) {
       el.outPrecoMarketeiro.hidden = false;
-      el.outPrecoMarketeiro.textContent = `Preço cheio: ${Calculator.formatarMoeda(r.precoSugerido)}`;
+      el.outPrecoMarketeiro.textContent = `sem arredondar ${Calculator.formatarMoeda(r.precoSugerido)}`;
     } else {
       el.outPrecoMarketeiro.hidden = true;
     }
@@ -33,20 +34,16 @@ UI.Result = (() => {
     el.outTotalQtd.textContent = Calculator.formatarMoeda(r.precoTotalQtd);
     UI.Calc.syncLote();
 
-    const pctLucro = r.precoFinal > 0 ? Math.max(0, Math.min(100, (r.lucroFinal / r.precoFinal) * 100)) : 0;
-    el.ratioBarFill.style.width = `${pctLucro}%`;
-    el.ratioBarLabel.textContent = `${Math.round(pctLucro)}% do preço é lucro`;
-
     el.pesoTotalDisplay.textContent = formatGramas(r.pesoTotalG);
     el.outCustoTotal.textContent = Calculator.formatarMoeda(r.custoAjustado);
-    el.outLucroUnitario.textContent = Calculator.formatarMoeda(r.lucroUnitario);
+    // Lucro do preço que aparece na tela (com ou sem arredondamento).
+    el.outLucroUnitario.textContent = Calculator.formatarMoeda(r.lucroFinal);
     el.outTempoTotal.textContent = formatTempo(r.tempoImpressaoH);
     el.outPesoTotalStat.textContent = formatGramas(r.pesoTotalG);
 
     UI.Printers.hint();
     updateInsightCallout(r);
-    renderBreakdown(r);
-    CostChart.render(r);
+    renderComposicao(r);
 
     Storage.saveSettings({
       valorKwh: input.valorKwh,
@@ -61,42 +58,54 @@ UI.Result = (() => {
     if (machine && machine.valorCompra > 0 && r.lucroUnitario > 0) {
       const pecas = Math.ceil(machine.valorCompra / r.lucroUnitario);
       el.insightCallout.hidden = false;
-      el.insightCallout.textContent = `💡 Com esse lucro, ${pecas} peça${pecas === 1 ? "" : "s"} como essa pagam sua ${machine.nome}.`;
+      el.insightCallout.textContent = `Com esse lucro, ${pecas} peça${pecas === 1 ? "" : "s"} como essa pagam sua ${machine.nome}.`;
     } else {
       el.insightCallout.hidden = true;
     }
   }
 
-  function renderBreakdown(r) {
-    const itemRows = r.materiaisDetalhe.map((m) => ({
-      label: `Filamento — ${escapeHtml(m.nome)} (${formatGramas(m.pesoG)})`,
-      value: m.custo,
-    }));
-    itemRows.push(
-      { label: "Energia", value: r.custoEnergia },
-      { label: "Depreciação da máquina", value: r.custoDepreciacao },
-      { label: "Mão de obra", value: r.custoMaoDeObra },
-      { label: "Embalagem", value: r.custoEmbalagem },
-      { label: "Custos extras", value: r.custosExtras },
-    );
+  /**
+   * Uma barra empilhada mostra a proporção de cada parte no preço; a lista
+   * logo abaixo dá os valores. Cores pelas variáveis --chart-* do tema.
+   */
+  function renderComposicao(r) {
+    const moeda = Calculator.formatarMoeda;
+    const ajusteFalha = Math.max(0, r.custoAjustado - r.custoBase);
+    const operacional = r.custoMaoDeObra + r.custoEmbalagem + r.custosExtras + ajusteFalha;
+    const lucro = Math.max(0, r.lucroFinal);
 
-    const maxValue = Math.max(1, ...itemRows.map((row) => row.value));
-    let html = itemRows.map((row) => {
-      const pct = Math.max(0, Math.min(100, (row.value / maxValue) * 100));
-      return `
-        <li>
-          <div class="breakdown-row"><span class="label">${row.label}</span><span class="value">${Calculator.formatarMoeda(row.value)}</span></div>
-          <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:${pct}%"></div></div>
-        </li>
-      `;
-    }).join("");
+    const partes = [
+      { rotulo: "Filamento", valor: r.custoFilamento, cor: "var(--chart-filamento)" },
+      { rotulo: "Energia", valor: r.custoEnergia, cor: "var(--chart-energia)" },
+      { rotulo: "Depreciação", valor: r.custoDepreciacao, cor: "var(--chart-depreciacao)" },
+      { rotulo: "Mão de obra e extras", valor: operacional, cor: "var(--chart-operacional)" },
+      { rotulo: "Seu lucro", valor: lucro, cor: "var(--chart-lucro)" },
+    ];
+    const total = partes.reduce((s, p) => s + p.valor, 0);
 
-    const plainRow = (label, value, extraClass = "") => `
-      <li class="plain ${extraClass}"><div class="breakdown-row"><span class="label">${label}</span><span class="value">${Calculator.formatarMoeda(value)}</span></div></li>
-    `;
-    html += plainRow("Custo base", r.custoBase);
-    html += plainRow("Ajuste por risco de falha", r.custoAjustado - r.custoBase);
-    html += plainRow("Custo total ajustado", r.custoAjustado, "total");
+    $("composicaoBarra").innerHTML = total > 0
+      ? partes.filter((p) => p.valor > 0).map((p) =>
+          `<i style="flex-grow:${p.valor.toFixed(4)};background:${p.cor}" title="${p.rotulo}: ${moeda(p.valor)}"></i>`).join("")
+      : "";
+
+    // Detalhe: cada filamento na sua linha, os custos e, por fim, o lucro.
+    const linha = (rotulo, valor, cor, classe = "") => `
+      <li class="${classe}">
+        <span class="label">${cor ? `<i class="dot" style="background:${cor}"></i>` : ""}${rotulo}</span>
+        <span class="value">${moeda(valor)}</span>
+      </li>`;
+
+    const fils = r.materiaisDetalhe.filter((m) => m.pesoG > 0 || r.materiaisDetalhe.length === 1);
+    let html = fils.map((m) =>
+      linha(`${escapeHtml(m.nome)} <small>${formatGramas(m.pesoG)}</small>`, m.custo, "var(--chart-filamento)")).join("");
+    html += linha("Energia", r.custoEnergia, "var(--chart-energia)");
+    html += linha("Depreciação da máquina", r.custoDepreciacao, "var(--chart-depreciacao)");
+    if (r.custoMaoDeObra > 0) html += linha("Mão de obra", r.custoMaoDeObra, "var(--chart-operacional)");
+    if (r.custoEmbalagem > 0) html += linha("Embalagem", r.custoEmbalagem, "var(--chart-operacional)");
+    if (r.custosExtras > 0) html += linha("Custos extras", r.custosExtras, "var(--chart-operacional)");
+    if (ajusteFalha > 0) html += linha("Reserva para falhas", ajusteFalha, "var(--chart-operacional)");
+    html += linha("Custo total", r.custoAjustado, "", "subtotal");
+    html += linha("Seu lucro", r.lucroFinal, "var(--chart-lucro)", "lucro");
 
     el.breakdownList.innerHTML = html;
   }

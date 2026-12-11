@@ -7,7 +7,7 @@
    a versao guardada mesmo depois de voce publicar mudancas.
    ========================================================================= */
 
-const VERSAO = "calcula-ai-v2";
+const VERSAO = "calcula-ai-v3";
 
 const ARQUIVOS = [
   "./",
@@ -27,7 +27,6 @@ const ARQUIVOS = [
   "./js/theme.js",
   "./js/calculator.js",
   "./js/negocio.js",
-  "./js/chart.js",
   "./js/ui/core.js",
   "./js/ui/printers.js",
   "./js/ui/rolos.js",
@@ -64,6 +63,10 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
 
+  // A API do servidor de casa nunca sai do cache: os dados precisam ser os
+  // de agora. Sem rede, o app já trabalha com o que está no aparelho.
+  if (new URL(req.url).pathname.includes("/api/")) return;
+
   // A pagina em si vem da rede quando da, para voce receber as atualizacoes;
   // offline, cai na copia guardada.
   if (req.mode === "navigate") {
@@ -79,7 +82,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Arquivos (css, js, icones, e o Chart.js do CDN) saem da copia local,
+  // Arquivos (css, js, icones) saem da copia local,
   // que e instantanea, e sao atualizados em segundo plano.
   e.respondWith(
     caches.match(req).then((guardado) => {

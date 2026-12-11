@@ -8,9 +8,8 @@
 /* ---------------------------------------------------------------------- */
 .profile-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 14px;
-  max-width: 1200px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
 }
 
 .profile-item {
@@ -23,7 +22,7 @@
 
 .profile-item-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .profile-item-head input {
-  font-size: 14.5px;
+  font-size: var(--fs-md);
   font-weight: 700;
   background: transparent;
   border: none;
@@ -40,7 +39,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -48,7 +47,7 @@
 .profile-badge {
   display: inline-block;
   margin-top: 10px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 14%, transparent);
@@ -60,7 +59,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 14px;
-  max-width: 1200px;
   align-items: start;
 }
 .settings-grid .card { margin: 0; }

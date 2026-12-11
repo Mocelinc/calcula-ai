@@ -3,7 +3,10 @@
    Tela Produtos: o que você imprime, com preço de venda e custo médio.
    O custo médio é calculado pelas impressões já registradas, então ele
    acompanha a realidade em vez de ficar preso ao que foi digitado uma vez.
-   Público: UI.Produtos.{ load, bind, lista, produto, opcoesHtml, salvarDaCalculadora, atualizar }
+   Cada produto pode ter uma foto: o navegador reduz para 600 px e WebP
+   antes de guardar (Storage.fotos), e o produto leva só o fotoId.
+   Público: UI.Produtos.{ load, bind, lista, produto, opcoesHtml, salvarDaCalculadora,
+                          definirPreco, atualizar, custoMedio, miniaturaHtml, hidratarFotos }
    ========================================================================= */
 
 UI.Produtos = (() => {
@@ -12,6 +15,8 @@ UI.Produtos = (() => {
 
   let produtos = [];
   let editando = null;
+  /** O que fazer com a foto ao salvar: null = nada, Blob = trocar, "remover". */
+  let fotoPendente = null;
 
   function load() {
     produtos = Storage.getProdutos();
@@ -42,8 +47,13 @@ UI.Produtos = (() => {
       return `
         <tr data-id="${p.id}">
           <td>
-            <strong>${escapeHtml(p.nome)}</strong>
-            ${p.obs ? `<span class="sub">${escapeHtml(p.obs)}</span>` : ""}
+            <div class="celula-produto">
+              ${miniaturaHtml(p, true)}
+              <div>
+                <strong>${escapeHtml(p.nome)}</strong>
+                ${p.obs ? `<span class="sub">${escapeHtml(p.obs)}</span>` : ""}
+              </div>
+            </div>
           </td>
           <td><span class="selo selo-${p.categoria === "venda" ? "venda" : "pessoal"}">${p.categoria === "venda" ? "Venda" : "Uso pessoal"}</span></td>
           <td class="num">${preco > 0
@@ -55,11 +65,110 @@ UI.Produtos = (() => {
           <td class="num ${classeMargem}">${preco > 0 ? margem.toFixed(0) + "%" : "—"}</td>
           <td>${p.ativo === false ? "Não" : "Sim"}</td>
           <td class="acoes">
-            <button type="button" class="btn btn-icon prod-editar" title="Editar">✏️</button>
-            <button type="button" class="btn btn-icon btn-danger prod-excluir" title="Excluir">🗑️</button>
+            <button type="button" class="btn btn-icon btn-ghost prod-editar" title="Editar" aria-label="Editar produto">${UI.icone("editar")}</button>
+            <button type="button" class="btn btn-icon btn-ghost btn-danger prod-excluir" title="Excluir" aria-label="Excluir produto">${UI.icone("excluir")}</button>
           </td>
         </tr>`;
     }).join("");
+    hidratarFotos(corpo);
+  }
+
+  // ---------------------------------------------------------------- Fotos
+
+  /**
+   * Miniatura para tabelas e listas. Sai na hora com o endereço que já
+   * estiver pronto; hidratarFotos() completa as que ainda faltam.
+   * @param {boolean} comIcone sem foto, mostra o ícone (Produtos) ou só o espaço (Vendas)
+   */
+  function miniaturaHtml(p, comIcone = false) {
+    if (p && p.fotoId) {
+      const pronta = Storage.fotos.urlPronta(p.fotoId);
+      return `<button type="button" class="miniatura" data-foto="${escapeHtml(p.fotoId)}" data-nome="${escapeHtml(p.nome)}" title="Ver foto" aria-label="Ver foto de ${escapeHtml(p.nome)}">` +
+             `<img alt=""${pronta ? ` src="${pronta}"` : ""} /></button>`;
+    }
+    return `<span class="miniatura vazia" aria-hidden="true">${comIcone ? UI.icone("foto") : ""}</span>`;
+  }
+
+  async function hidratarFotos(raiz) {
+    const faltam = [...raiz.querySelectorAll(".miniatura[data-foto] img:not([src])")];
+    for (const img of faltam) {
+      const id = img.parentElement.dataset.foto;
+      const u = await Storage.fotos.url(id).catch(() => "");
+      if (u) img.src = u;
+      else img.parentElement.classList.add("sem-foto");
+    }
+  }
+
+  /** Abre a foto grande ao clicar numa miniatura, em qualquer tela. */
+  async function verFoto(botao) {
+    const u = await Storage.fotos.url(botao.dataset.foto).catch(() => "");
+    if (!u) { UI.flash("Esta foto ainda não chegou neste aparelho."); return; }
+    $("fotoGrande").src = u;
+    $("fotoGrande").alt = `Foto de ${botao.dataset.nome || "produto"}`;
+    $("tituloFoto").textContent = botao.dataset.nome || "Foto do produto";
+    $("dlgFoto").showModal();
+  }
+
+  /**
+   * Reduz a foto para no máximo 600 px no lado maior e converte para WebP
+   * (ou JPEG, onde o navegador não gera WebP). Uma foto de celular de
+   * ~3 MB vira algo entre 30 e 60 KB.
+   */
+  async function prepararFoto(arquivo) {
+    const LADO = 600;
+    const bitmap = await createImageBitmap(arquivo);
+    const escala = Math.min(1, LADO / Math.max(bitmap.width, bitmap.height));
+    const tela = document.createElement("canvas");
+    tela.width = Math.round(bitmap.width * escala);
+    tela.height = Math.round(bitmap.height * escala);
+    tela.getContext("2d").drawImage(bitmap, 0, 0, tela.width, tela.height);
+    bitmap.close && bitmap.close();
+    const gerar = (tipo, q) => new Promise((ok) => tela.toBlob(ok, tipo, q));
+    let blob = await gerar("image/webp", 0.8);
+    if (!blob || blob.type !== "image/webp") blob = await gerar("image/jpeg", 0.85);
+    return blob;
+  }
+
+  function mostrarPrevia(url) {
+    const tem = Boolean(url);
+    $("fotoPrevia").hidden = !tem;
+    $("fotoVazia").hidden = tem;
+    $("btnRemoverFoto").hidden = !tem;
+    $("btnEscolherFoto").textContent = tem ? "Trocar foto" : "Escolher foto";
+    if (tem) $("fotoPrevia").src = url;
+    else $("fotoPrevia").removeAttribute("src");
+  }
+
+  async function receberArquivo(arquivo) {
+    if (!arquivo) return;
+    if (!/^image\//.test(arquivo.type)) {
+      $("fotoHint").textContent = "Esse arquivo não é uma imagem. Use JPG, PNG ou WebP.";
+      return;
+    }
+    $("fotoHint").textContent = "Preparando a foto…";
+    try {
+      const blob = await prepararFoto(arquivo);
+      fotoPendente = blob;
+      mostrarPrevia(URL.createObjectURL(blob));
+      $("fotoHint").textContent = `Reduzida para 600 px (${Math.max(1, Math.round(blob.size / 1024))} KB). Salve o produto para guardar.`;
+    } catch (err) {
+      $("fotoHint").textContent = "Não consegui abrir essa imagem. Tente outra, em JPG ou PNG.";
+    }
+  }
+
+  /** Aplica a foto escolhida na janela ao produto que está sendo salvo. */
+  async function aplicarFoto(prod) {
+    if (fotoPendente === null) return;
+    const antiga = prod.fotoId;
+    if (fotoPendente === "remover") {
+      prod.fotoId = "";
+    } else {
+      const novoId = Storage.uid("foto");
+      await Storage.fotos.salvar(novoId, fotoPendente);
+      prod.fotoId = novoId;
+    }
+    if (antiga) Storage.fotos.apagar(antiga).catch(() => {});
+    fotoPendente = null;
   }
 
   function opcoesHtml(selecionado) {
@@ -85,10 +194,17 @@ UI.Produtos = (() => {
     $("prodCusto").value = p ? (p.custoMedio || 0) : 0;
     $("prodAtivo").value = p && p.ativo === false ? "nao" : "sim";
     $("prodObs").value = p ? (p.obs || "") : "";
+
+    fotoPendente = null;
+    $("fotoHint").textContent = "JPG, PNG ou WebP. Dá para arrastar o arquivo ou colar com Ctrl+V.";
+    mostrarPrevia(p && p.fotoId ? Storage.fotos.urlPronta(p.fotoId) : "");
+    if (p && p.fotoId && !Storage.fotos.urlPronta(p.fotoId)) {
+      Storage.fotos.url(p.fotoId).then((u) => { if (editando === p && fotoPendente === null) mostrarPrevia(u); });
+    }
     $("dlgProduto").showModal();
   }
 
-  function salvar(e) {
+  async function salvar(e) {
     e.preventDefault();
     const dados = {
       nome: $("prodNome").value.trim() || "Sem nome",
@@ -99,14 +215,28 @@ UI.Produtos = (() => {
       obs: $("prodObs").value.trim(),
     };
 
-    if (editando) Object.assign(editando, dados);
-    else produtos.push({ id: Storage.uid("prod"), ...dados });
+    let prod = editando;
+    if (prod) Object.assign(prod, dados);
+    else { prod = { id: Storage.uid("prod"), ...dados }; produtos.push(prod); }
 
+    // A foto pode falhar sem derrubar o resto, mas o aviso tem que sobreviver
+    // até o fim: é o único jeito de a pessoa saber que a foto não foi junto.
+    let falhouFoto = false;
+    try {
+      await aplicarFoto(prod);
+    } catch (err) {
+      falhouFoto = true;
+      console.warn("Calcula.AI: falha ao guardar a foto do produto", err);
+    }
+
+    const eraEdicao = Boolean(editando);
     Storage.saveProdutos(produtos);
     $("dlgProduto").close();
     render();
     UI.Vendas.atualizarListas();
-    UI.flash(editando ? "Produto atualizado." : "Produto cadastrado.");
+    UI.flash(falhouFoto
+      ? "Produto salvo, mas a foto não foi guardada neste aparelho. Tente de novo pelo Editar."
+      : (eraEdicao ? "Produto atualizado." : "Produto cadastrado."));
     editando = null;
   }
 
@@ -149,6 +279,42 @@ UI.Produtos = (() => {
     $("btnAddProduto").addEventListener("click", () => abrir(null));
     $("formProduto").addEventListener("submit", salvar);
 
+    // Foto: clicar, arrastar ou colar.
+    const escolher = () => $("fotoArquivo").click();
+    $("fotoAlvo").addEventListener("click", escolher);
+    $("btnEscolherFoto").addEventListener("click", escolher);
+    $("fotoArquivo").addEventListener("change", (e) => {
+      receberArquivo(e.target.files[0]);
+      e.target.value = "";
+    });
+    $("btnRemoverFoto").addEventListener("click", () => {
+      fotoPendente = "remover";
+      mostrarPrevia("");
+      $("fotoHint").textContent = "A foto sai quando você salvar o produto.";
+    });
+    const alvo = $("fotoAlvo");
+    ["dragenter", "dragover"].forEach((t) => alvo.addEventListener(t, (e) => {
+      e.preventDefault();
+      alvo.classList.add("is-arrastando");
+    }));
+    ["dragleave", "drop"].forEach((t) => alvo.addEventListener(t, () => alvo.classList.remove("is-arrastando")));
+    alvo.addEventListener("drop", (e) => {
+      e.preventDefault();
+      receberArquivo(e.dataTransfer.files[0]);
+    });
+    $("dlgProduto").addEventListener("paste", (e) => {
+      const item = [...(e.clipboardData ? e.clipboardData.items : [])].find((i) => i.type.startsWith("image/"));
+      if (!item) return;
+      e.preventDefault();
+      receberArquivo(item.getAsFile());
+    });
+
+    // Miniatura em qualquer tabela abre a foto grande.
+    document.addEventListener("click", (e) => {
+      const mini = e.target.closest(".miniatura[data-foto]");
+      if (mini) verFoto(mini);
+    });
+
     $("corpoProdutos").addEventListener("click", (e) => {
       const linha = e.target.closest("tr");
       if (!linha) return;
@@ -164,6 +330,7 @@ UI.Produtos = (() => {
           : `Excluir "${p.nome}"?`;
         if (!confirm(aviso)) return;
         produtos = produtos.filter((x) => x.id !== p.id);
+        if (p.fotoId) Storage.fotos.apagar(p.fotoId).catch(() => {});
         Storage.saveProdutos(produtos);
         render();
         UI.Vendas.atualizarListas();
@@ -173,5 +340,6 @@ UI.Produtos = (() => {
 
   function atualizar() { render(); }
 
-  return { load, bind, lista, produto, opcoesHtml, salvarDaCalculadora, definirPreco, atualizar, custoMedio };
+  return { load, bind, lista, produto, opcoesHtml, salvarDaCalculadora, definirPreco, atualizar, custoMedio,
+           miniaturaHtml, hidratarFotos };
 })();

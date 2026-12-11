@@ -14,13 +14,18 @@ UI.Vendas = (() => {
 
   let registros = [];
   let editando = null;
+  let filtro = "";   // "" | "venda" | "pessoal" | "receber"
+  let periodoLigado = false;
 
   function load() {
     registros = Storage.getRegistros();
-    const hoje = new Date();
-    const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    if ($("vendaDe") && !$("vendaDe").value) $("vendaDe").value = inicioMes.toISOString().slice(0, 10);
-    if ($("vendaAte") && !$("vendaAte").value) $("vendaAte").value = hoje.toISOString().slice(0, 10);
+    if (!periodoLigado && $("periodoVendas")) {
+      UI.ligarPeriodo({
+        chips: $("periodoVendas"), de: $("vendaDe"), ate: $("vendaAte"),
+        livre: $("periodoLivreVendas"), aoMudar: render,
+      });
+      periodoLigado = true;
+    }
     render();
   }
 
@@ -30,11 +35,13 @@ UI.Vendas = (() => {
 
   function filtrados() {
     const de = $("vendaDe").value, ate = $("vendaAte").value;
-    const tipo = $("vendaFiltroTipo").value, status = $("vendaFiltroStatus").value;
     return registros
       .filter((r) => Negocio.dentroDoPeriodo(r.data, de, ate))
-      .filter((r) => !tipo || r.tipo === tipo)
-      .filter((r) => !status || r.statusPagamento === status)
+      .filter((r) => {
+        if (filtro === "venda" || filtro === "pessoal") return r.tipo === filtro;
+        if (filtro === "receber") return r.tipo === "venda" && r.statusPagamento !== "pago";
+        return true;
+      })
       .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
   }
 
@@ -57,28 +64,33 @@ UI.Vendas = (() => {
         const r = UI.Rolos.rolo(f.roloId);
         return r ? r.nome : "—";
       });
-      const filamentoTexto = fils.length > 1
-        ? `<span title="${escapeHtml(fils.join(", "))}">${fils.length} filamentos</span>`
-        : escapeHtml(fils[0] || "—");
+      const filamentoTexto = fils.length > 1 ? `${fils.length} filamentos` : (fils[0] || "—");
+      const nome = prod ? prod.nome : reg.produtoNome || "Sem produto";
       return `
         <tr data-id="${reg.id}" class="${venda ? "" : "linha-pessoal"}">
           <td>${formatarData(reg.data)}</td>
-          <td><span class="selo selo-${venda ? "venda" : "pessoal"}">${venda ? "Venda" : "Pessoal"}</span></td>
+          <td>
+            <div class="celula-produto">
+              ${UI.Produtos.miniaturaHtml(prod)}
+              <div>
+                <strong>${escapeHtml(nome)}</strong>${venda ? "" : ' <span class="selo selo-pessoal">uso pessoal</span>'}
+                <span class="sub" title="${escapeHtml(fils.join(", "))}">${escapeHtml(filamentoTexto)} · ${t.pesoTotalG.toFixed(0)} g</span>
+              </div>
+            </div>
+          </td>
           <td>${escapeHtml(reg.cliente || "—")}</td>
-          <td>${escapeHtml(prod ? prod.nome : reg.produtoNome || "—")}</td>
           <td class="num">${t.qtd}</td>
-          <td>${filamentoTexto}</td>
-          <td class="num">${t.pesoTotalG.toFixed(0)} g</td>
           <td class="num">${moeda(t.custoTotal)}</td>
-          <td class="num">${venda ? moeda(t.valorTotal) : "—"}</td>
-          <td class="num ${venda && t.lucro < 0 ? "ruim" : ""}">${venda ? moeda(t.lucro) : "—"}</td>
+          <td class="num">${venda ? `<strong>${moeda(t.valorTotal)}</strong>` : "—"}</td>
+          <td class="num ${venda ? (t.lucro < 0 ? "ruim" : "boa") : ""}">${venda ? moeda(t.lucro) : "—"}</td>
           <td>${venda ? `<span class="selo selo-${reg.statusPagamento}">${SELO_PGTO[reg.statusPagamento] || "—"}</span>` : "—"}</td>
           <td class="acoes">
-            <button type="button" class="btn btn-icon venda-editar" title="Editar">✏️</button>
-            <button type="button" class="btn btn-icon btn-danger venda-excluir" title="Excluir">🗑️</button>
+            <button type="button" class="btn btn-icon btn-ghost venda-editar" title="Editar" aria-label="Editar registro">${UI.icone("editar")}</button>
+            <button type="button" class="btn btn-icon btn-ghost btn-danger venda-excluir" title="Excluir" aria-label="Excluir registro">${UI.icone("excluir")}</button>
           </td>
         </tr>`;
     }).join("");
+    UI.Produtos.hidratarFotos(corpo);
 
     renderResumo(linhas);
   }
@@ -93,7 +105,7 @@ UI.Vendas = (() => {
       <div class="resumo-item"><span>Recebido</span><strong class="boa">${moeda(ind.recebido)}</strong></div>
       <div class="resumo-item ${ind.aReceber > 0 ? "atencao" : ""}"><span>A receber</span><strong>${moeda(ind.aReceber)}</strong></div>
       <div class="resumo-item"><span>Lucro das vendas</span><strong>${moeda(ind.lucroVendas)}</strong></div>
-      <div class="resumo-item"><span>Filamento usado</span><strong>${((ind.pesoVendido + ind.pesoPessoal) / 1000).toFixed(2)} kg</strong></div>`;
+      <div class="resumo-item"><span>Filamento usado</span><strong>${(ind.pesoTotal / 1000).toFixed(2).replace(".", ",")} kg</strong></div>`;
   }
 
   function formatarData(iso) {
@@ -126,7 +138,7 @@ UI.Vendas = (() => {
     div.innerHTML = `
       <select class="vf-rolo" aria-label="Rolo usado">${UI.Rolos.opcoesHtml(roloId)}</select>
       <input type="number" class="vf-peso" min="0" step="0.1" value="${pesoG}" aria-label="Peso por peça (g)" />
-      <button type="button" class="btn btn-icon btn-danger vf-remover" title="Remover filamento">🗑️</button>`;
+      <button type="button" class="btn btn-icon btn-ghost vf-remover" title="Remover filamento" aria-label="Remover filamento">${UI.icone("fechar")}</button>`;
     $("vendaFilamentos").appendChild(div);
   }
 
@@ -149,8 +161,9 @@ UI.Vendas = (() => {
     $("tituloVenda").textContent = reg ? "Editar registro" : "Registrar impressão";
     $("vendaProduto").innerHTML = '<option value="">— sem produto —</option>' + UI.Produtos.opcoesHtml(reg ? reg.produtoId : "");
     montarFilamentos(reg);
+    fotoDoProduto();
 
-    $("vendaData").value = reg ? reg.data : new Date().toISOString().slice(0, 10);
+    $("vendaData").value = reg ? reg.data : UI.isoLocal(new Date());
     $("vendaTipo").value = reg ? reg.tipo : "venda";
     $("vendaCliente").value = reg ? (reg.cliente || "") : "";
     $("vendaQtd").value = reg ? reg.qtd : 1;
@@ -161,6 +174,14 @@ UI.Vendas = (() => {
     aplicarTipo();
     previa();
     $("dlgVenda").showModal();
+  }
+
+  /** Miniatura do produto escolhido, ao lado da lista, para conferir de olho. */
+  function fotoDoProduto() {
+    const alvo = $("vendaProdutoFoto");
+    if (!alvo) return;
+    alvo.innerHTML = UI.Produtos.miniaturaHtml(UI.Produtos.produto($("vendaProduto").value));
+    UI.Produtos.hidratarFotos(alvo);
   }
 
   /** Uso pessoal não tem preço nem pagamento: os campos somem. */
@@ -291,6 +312,7 @@ UI.Vendas = (() => {
     $("vendaProduto").addEventListener("change", () => {
       const p = UI.Produtos.produto($("vendaProduto").value);
       aplicarGuardarPreco();
+      fotoDoProduto();
       if (!p) return;
 
       const custo = UI.Produtos.custoMedio(p);
@@ -310,8 +332,12 @@ UI.Vendas = (() => {
       previa();
     });
 
-    ["vendaDe", "vendaAte", "vendaFiltroTipo", "vendaFiltroStatus"].forEach((id) => {
-      $(id).addEventListener("change", render);
+    $("filtroVendas").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip[data-filtro]");
+      if (!chip) return;
+      filtro = chip.dataset.filtro;
+      $("filtroVendas").querySelectorAll(".chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+      render();
     });
 
     $("corpoVendas").addEventListener("click", (e) => {

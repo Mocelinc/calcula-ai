@@ -2,7 +2,8 @@
    Calcula.AI — ui/painel.js
    Tela Painel: o fechamento do período. Pega os registros de impressão e
    as despesas, passa pelo Negocio e mostra o que entrou, o que saiu e o
-   que sobrou — mais os produtos que puxaram o lucro e o estoque em risco.
+   que sobrou. Primeiro o que pede ação (estoque acabando, dinheiro a
+   receber); a contabilidade fina fica recolhida logo abaixo.
    Público: UI.Painel.{ load, bind, atualizar }
    ========================================================================= */
 
@@ -11,33 +12,21 @@ UI.Painel = (() => {
   const escapeHtml = UI.escapeHtml;
   const moeda = (v) => Calculator.formatarMoeda(v);
 
+  let periodoLigado = false;
+
   function load() {
-    periodo("mes");
+    if (!periodoLigado) {
+      UI.ligarPeriodo({
+        chips: $("atalhosPeriodo"), de: $("painelDe"), ate: $("painelAte"),
+        livre: $("periodoLivrePainel"), aoMudar: render,
+      });
+      periodoLigado = true;
+    }
+    render();
   }
 
   function de() { return $("painelDe").value; }
   function ate() { return $("painelAte").value; }
-
-  /** Atalhos de período: este mês, o passado, o ano, ou tudo. */
-  function periodo(qual) {
-    const hoje = new Date();
-    const iso = (d) => d.toISOString().slice(0, 10);
-    let inicio, fim = hoje;
-
-    if (qual === "mes") inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    else if (qual === "mes-passado") {
-      inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-      fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-    } else if (qual === "ano") inicio = new Date(hoje.getFullYear(), 0, 1);
-    else { inicio = new Date(2000, 0, 1); }
-
-    $("painelDe").value = iso(inicio);
-    $("painelAte").value = iso(fim);
-    document.querySelectorAll("#atalhosPeriodo .chip").forEach((c) => {
-      c.classList.toggle("is-active", c.dataset.periodo === qual);
-    });
-    render();
-  }
 
   // --------------------------------------------------------------- Desenho
 
@@ -48,8 +37,9 @@ UI.Painel = (() => {
     const rolos = UI.Rolos.lista();
     const ind = Negocio.indicadores(registros, despesas, rolos, de(), ate());
 
-    destaques(ind);
+    destaques(ind, Negocio.comparativo(registros, despesas, rolos, de(), ate()));
     conta(ind);
+    atencao(registros, rolos);
     comparativo(registros, despesas, rolos);
     conferencia(ind);
     pessoal(ind);
@@ -140,28 +130,37 @@ UI.Painel = (() => {
           <td class="num">${moeda(m.custoPecas)}</td>
           <td class="num">${moeda(m.despesas)}</td>
           <td class="num ${m.resultado < 0 ? "ruim" : "boa"}"><strong>${moeda(m.resultado)}</strong></td>
-          <td class="num">${(m.filamentoG / 1000).toFixed(2)} kg</td>
+          <td class="num">${(m.filamentoG / 1000).toFixed(2).replace(".", ",")} kg</td>
         </tr>`;
     }).join("");
   }
 
-  function destaques(ind) {
+  /** Os quatro números grandes, cada um com a comparação ao período anterior. */
+  function destaques(ind, c) {
     const sinal = ind.resultadoLiquido >= 0 ? "boa" : "ruim";
+    const varia = (chave, gastoEhRuim = false) => {
+      if (!c.anterior || c.variacao[chave] === null || c.variacao[chave] === undefined) return "";
+      const v = c.variacao[chave];
+      const sobe = v >= 0;
+      const bom = gastoEhRuim ? !sobe : sobe;
+      return `<span class="variacao ${bom ? "boa" : "ruim"}">${sobe ? "▲" : "▼"} ${Math.abs(v).toFixed(0)}%</span> vs período anterior`;
+    };
+    const pecas = `${ind.pecasVendidas} peça${ind.pecasVendidas === 1 ? "" : "s"} vendida${ind.pecasVendidas === 1 ? "" : "s"}`;
     $("painelDestaques").innerHTML = `
       <div class="destaque">
         <span>Faturamento</span>
         <strong>${moeda(ind.faturamento)}</strong>
-        <small>${ind.pecasVendidas} peça${ind.pecasVendidas === 1 ? "" : "s"} vendida${ind.pecasVendidas === 1 ? "" : "s"}</small>
+        <small>${varia("faturamento") || pecas}</small>
       </div>
       <div class="destaque">
         <span>Despesas</span>
         <strong>${moeda(ind.totalDespesas)}</strong>
-        <small>saídas do caixa no período</small>
+        <small>${varia("totalDespesas", true) || "saídas do caixa no período"}</small>
       </div>
       <div class="destaque destaque-forte">
         <span>Resultado líquido</span>
         <strong class="${sinal}">${moeda(ind.resultadoLiquido)}</strong>
-        <small>lucro das vendas menos despesas</small>
+        <small>${varia("resultadoLiquido") || `margem média ${ind.margemMedia.toFixed(0)}%`}</small>
       </div>
       <div class="destaque">
         <span>A receber</span>
@@ -170,12 +169,51 @@ UI.Painel = (() => {
       </div>`;
   }
 
+  /**
+   * O que pede ação agora: rolos acabando e vendas sem pagamento. Olha
+   * todas as datas, não só o período — conta a receber não some no mês seguinte.
+   */
+  function atencao(registros, rolos) {
+    const cfg = Storage.getNegocio();
+    const itens = [];
+
+    rolos.forEach((r) => {
+      const e = Negocio.estadoDoRolo(r, registros, cfg);
+      const acabando = e.diasRestantes !== null && e.diasRestantes <= cfg.alertaTerminoDias;
+      if (e.status === "ok" && !acabando) return;
+      const selo = e.status === "esgotado" ? '<span class="selo selo-esgotado">esgotado</span>'
+        : e.status === "baixo" ? '<span class="selo selo-baixo">baixo</span>'
+        : '<span class="selo selo-baixo">acabando</span>';
+      const quando = e.diasRestantes !== null ? ` · acaba em ~${e.diasRestantes} dia${e.diasRestantes === 1 ? "" : "s"}` : "";
+      itens.push({ ordem: e.pct, html: `${selo}<span><strong>${escapeHtml(r.nome)}</strong> <small>${e.restante.toFixed(0)} g restantes${quando}</small></span>` });
+    });
+
+    const rolosMapa = UI.Rolos.lista();
+    registros
+      .filter((r) => r.tipo === "venda" && r.statusPagamento !== "pago")
+      .sort((a, b) => (a.data < b.data ? -1 : 1))
+      .forEach((r) => {
+        const t = Negocio.totaisDoRegistro(r, rolosMapa);
+        const prod = UI.Produtos.produto(r.produtoId);
+        const nome = prod ? prod.nome : r.produtoNome || "Venda";
+        const [, m, d] = (r.data || "--").split("-");
+        itens.push({ ordem: 1000, html: `<span class="selo selo-${r.statusPagamento}">${r.statusPagamento === "parcial" ? "parcial" : "a receber"}</span><span><strong>${escapeHtml(nome)}</strong> <small>${escapeHtml(r.cliente || "sem cliente")} · ${d}/${m} · ${moeda(t.valorTotal)}</small></span>` });
+      });
+
+    itens.sort((a, b) => a.ordem - b.ordem);
+    $("cardAtencao").classList.toggle("tem-itens", itens.length > 0);
+    $("painelAtencao").innerHTML = itens.length
+      ? itens.slice(0, 8).map((i) => `<li>${i.html}</li>`).join("") +
+        (itens.length > 8 ? `<li class="nota">e mais ${itens.length - 8}…</li>` : "")
+      : '<li class="nota">Nada pendente: estoque com folga e tudo recebido.</li>';
+  }
+
   function conta(ind) {
     const linhas = [
       ["Faturamento", ind.faturamento, ""],
-      ["Custo das peças vendidas", -ind.custoPecas, ""],
+      ["Custo das peças vendidas", -ind.custoPecas || 0, ""],
       ["Lucro das vendas", ind.lucroVendas, "subtotal"],
-      ["Despesas do período", -ind.totalDespesas, ""],
+      ["Despesas do período", -ind.totalDespesas || 0, ""],
       ["Resultado líquido", ind.resultadoLiquido, "total"],
     ];
     $("painelConta").innerHTML = linhas.map(([rotulo, valor, classe]) => `
@@ -187,7 +225,7 @@ UI.Painel = (() => {
       <li class="nota"><span>Peças vendidas</span><span class="num">${ind.pecasVendidas} em ${ind.vendas} venda${ind.vendas === 1 ? "" : "s"}</span></li>
       <li class="nota"><span>Ticket médio por venda</span><span class="num">${moeda(ind.ticketMedio)}</span></li>
       <li class="nota"><span>Já recebido</span><span class="num">${moeda(ind.recebido)}</span></li>
-      <li class="nota"><span>Filamento consumido</span><span class="num">${(ind.pesoTotal / 1000).toFixed(2)} kg</span></li>`;
+      <li class="nota"><span>Filamento consumido</span><span class="num">${(ind.pesoTotal / 1000).toFixed(2).replace(".", ",")} kg</span></li>`;
   }
 
   /** Lista com barra proporcional — serve para categorias e ranking. */
@@ -240,12 +278,7 @@ UI.Painel = (() => {
   // --------------------------------------------------------------- Eventos
 
   function bind() {
-    $("atalhosPeriodo").addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip");
-      if (chip) periodo(chip.dataset.periodo);
-    });
-    $("painelDe").addEventListener("change", render);
-    $("painelAte").addEventListener("change", render);
+    // Os atalhos de período são ligados em load(), pelo UI.ligarPeriodo.
   }
 
   function atualizar() { render(); }

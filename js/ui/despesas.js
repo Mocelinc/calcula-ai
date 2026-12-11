@@ -13,13 +13,17 @@ UI.Despesas = (() => {
 
   let despesas = [];
   let editando = null;
+  let periodoLigado = false;
 
   function load() {
     despesas = Storage.getDespesas();
-    const hoje = new Date();
-    const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    if ($("despesaDe") && !$("despesaDe").value) $("despesaDe").value = inicioMes.toISOString().slice(0, 10);
-    if ($("despesaAte") && !$("despesaAte").value) $("despesaAte").value = hoje.toISOString().slice(0, 10);
+    if (!periodoLigado && $("periodoDespesas")) {
+      UI.ligarPeriodo({
+        chips: $("periodoDespesas"), de: $("despesaDe"), ate: $("despesaAte"),
+        livre: $("periodoLivreDespesas"), aoMudar: render,
+      });
+      periodoLigado = true;
+    }
     render();
   }
 
@@ -49,15 +53,17 @@ UI.Despesas = (() => {
     corpo.innerHTML = linhas.map((d) => `
       <tr data-id="${d.id}">
         <td>${formatarData(d.data)}</td>
-        <td><strong>${escapeHtml(d.descricao || "—")}</strong></td>
+        <td>
+          <strong>${escapeHtml(d.descricao || "—")}</strong>
+          ${d.fornecedor ? `<span class="sub">${escapeHtml(d.fornecedor)}</span>` : ""}
+        </td>
         <td>${d.categoria ? `<span class="selo">${escapeHtml(d.categoria)}</span>` : "—"}</td>
-        <td>${escapeHtml(d.fornecedor || "—")}</td>
         <td class="num">${Math.max(1, Number(d.qtd) || 1)}</td>
         <td class="num">${moeda(d.valorUnit)}</td>
         <td class="num"><strong>${moeda(total(d))}</strong></td>
         <td class="acoes">
-          <button type="button" class="btn btn-icon desp-editar" title="Editar">✏️</button>
-          <button type="button" class="btn btn-icon btn-danger desp-excluir" title="Excluir">🗑️</button>
+          <button type="button" class="btn btn-icon btn-ghost desp-editar" title="Editar" aria-label="Editar despesa">${UI.icone("editar")}</button>
+          <button type="button" class="btn btn-icon btn-ghost btn-danger desp-excluir" title="Excluir" aria-label="Excluir despesa">${UI.icone("excluir")}</button>
         </td>
       </tr>`).join("");
 
@@ -97,7 +103,7 @@ UI.Despesas = (() => {
   function abrir(d) {
     editando = d || null;
     $("tituloDespesa").textContent = d ? "Editar despesa" : "Lançar despesa";
-    $("despData").value = d ? d.data : new Date().toISOString().slice(0, 10);
+    $("despData").value = d ? d.data : UI.isoLocal(new Date());
     $("despCategoria").value = d ? (d.categoria || "") : "";
     $("despDescricao").value = d ? (d.descricao || "") : "";
     $("despFornecedor").value = d ? (d.fornecedor || "") : "";
@@ -143,9 +149,7 @@ UI.Despesas = (() => {
     $("despQtd").addEventListener("input", previa);
     $("despValor").addEventListener("input", previa);
 
-    ["despesaDe", "despesaAte", "despesaFiltroCat"].forEach((id) => {
-      $(id).addEventListener("change", render);
-    });
+    $("despesaFiltroCat").addEventListener("change", render);
 
     $("corpoDespesas").addEventListener("click", (e) => {
       const linha = e.target.closest("tr");
