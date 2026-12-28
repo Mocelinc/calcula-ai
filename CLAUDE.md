@@ -18,7 +18,7 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tela Calculadora: o que se digita (tempo, margem, lote) | `js/modulos/calculadora/entrada.js` |
 | Tela Calculadora: filamentos da peça (várias cores) | `js/modulos/calculadora/materiais.js` |
 | Tela Calculadora: resultado, composição, copiar orçamento | `js/modulos/calculadora/resultado.js` |
-| Saldo do rolo, custo por grama, aviso de término | `js/modulos/filamentos/regras.js` |
+| Saldo do rolo, custo por grama, aviso de término, o que comprar | `js/modulos/filamentos/regras.js` |
 | Tela Estoque (rolos de filamento) | `js/modulos/filamentos/tela.js` |
 | Janela do rolo: extrato, balança, compra, "acabou", etiqueta | `js/modulos/filamentos/ficha.js` |
 | Desenho do QR da etiqueta | `js/modulos/filamentos/qr.js` |
@@ -29,7 +29,9 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Peças fatiadas: somar mesas, sugerir rolo, preparar a conta | `js/modulos/calculos/regras.js` |
 | Tela Para confirmar (cadastrar, ligar a um produto ou descartar) | `js/modulos/calculos/tela.js` |
 | Quando perguntar de novo sobre uma peça fatiada | `servidor/api/calculos.py` |
-| Indicadores, comparação, resumo mensal, ranking | `js/modulos/resultados/regras.js` |
+| Lucro, caixa, comparação, resumo mensal, lucro por hora e taxa de falha | `js/modulos/resultados/regras.js` |
+| O que já foi recebido de uma venda (uma função só, `Resultados.recebidoDe`) | `js/modulos/resultados/regras.js` |
+| Exportar em CSV | `js/modulos/resultados/csv.js` |
 | Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
 | Tela Despesas | `js/modulos/resultados/despesas.js` |
 | Tela Ajustes e backup `.json` | `js/modulos/ajustes/tela.js` |

@@ -174,7 +174,7 @@ UI.Painel = (() => {
       <div class="destaque destaque-forte">
         <span>Lucro do período</span>
         <strong class="${cor(ind.lucroPeriodo)}">${moeda(ind.lucroPeriodo)}</strong>
-        <small>${varia("lucroPeriodo") || "o que as vendas renderam"}</small>
+        <small>${varia("lucroPeriodo") || "vendas menos custos e despesas"}</small>
       </div>
       <div class="destaque">
         <span>Caixa do período</span>
@@ -302,11 +302,11 @@ UI.Painel = (() => {
     $("painelProdutos").innerHTML = linhas.map((l) => `
       <tr>
         <td>${escapeHtml(l.nome)}</td>
-        <td class="num">${l.qtd}</td>
         <td class="num ${cor(l.lucroUnit)}">${moeda(l.lucroUnit)}</td>
         <td class="num ${l.lucroHora === null ? "" : cor(l.lucroHora)}">${textoPorHora(l)}</td>
-        <td class="num">${Formato.pct(l.margem)}</td>
         <td class="num ${cor(l.lucro)}"><strong>${moeda(l.lucro)}</strong></td>
+        <td class="num">${l.qtd}</td>
+        <td class="num">${Formato.pct(l.margem)}</td>
       </tr>`).join("") || '<tr><td colspan="6" class="nota">Nenhuma venda registrada no período.</td></tr>';
   }
 

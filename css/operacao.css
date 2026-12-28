@@ -246,14 +246,14 @@
   border-bottom: 1px dashed var(--border);
 }
 .linha-conta li:last-child { border-bottom: none; }
-.linha-conta .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.linha-conta .num { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
 .linha-conta .subtotal { font-weight: 600; }
 .linha-conta .total { font-size: var(--fs-md); font-weight: 700; border-top: 1px solid var(--border); border-bottom: none; margin-top: 3px; padding-top: 10px; }
 .linha-conta .nota { color: var(--text-muted); font-size: var(--fs-xs); border-bottom: none; padding: 3px 0; }
 .linha-conta .boa { color: var(--success); }
 .linha-conta .ruim { color: var(--danger); }
 .linha-conta small { color: var(--text-muted); font-weight: 400; margin: 0 5px; }
-.linha-conta small.sub, .linha-conta .num small { display: block; margin: 0; }
+.linha-conta small.sub { display: block; margin: 0; }
 .linha-conta .variacao { font-size: var(--fs-xs); font-weight: 700; }
 .linha-conta .variacao.boa { color: var(--success); }
 .linha-conta .variacao.ruim { color: var(--danger); }
@@ -392,13 +392,14 @@ button.miniatura:hover { border-color: var(--primary); }
 .painel-principal {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   gap: 16px;
   align-items: start;
   margin-bottom: 16px;
 }
 .painel-principal .card { margin: 0; }
 .painel-principal h3 { margin: 0 0 12px; font-size: var(--fs-md); font-weight: 700; }
-.painel-principal .painel-caixa { margin-top: 22px; }
+.painel-lucro { grid-row: span 2; }
 .painel-exportar .btn { min-height: 42px; }
 .card-atencao.tem-itens { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
 
@@ -436,6 +437,7 @@ button.miniatura:hover { border-color: var(--primary); }
 
 @media (max-width: 1100px) {
   .painel-principal { grid-template-columns: 1fr; }
+  .painel-lucro { grid-row: auto; }
 }
 
 /* ---------------------------------------------------------------------- */

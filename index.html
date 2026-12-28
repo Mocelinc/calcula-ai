@@ -470,10 +470,12 @@
     <div class="painel-destaques" id="painelDestaques"></div>
 
     <div class="painel-principal">
-      <div class="card">
+      <div class="card painel-lucro">
         <h3>Lucro do período</h3>
         <ul class="linha-conta" id="painelConta"></ul>
-        <h3 class="painel-caixa">Caixa do período</h3>
+      </div>
+      <div class="card">
+        <h3>Caixa do período</h3>
         <ul class="linha-conta" id="painelCaixa"></ul>
         <p class="hint">O filamento e a impressora saem do caixa na compra. No lucro, eles entram aos poucos, no custo de cada peça.</p>
       </div>
@@ -490,11 +492,11 @@
           <thead>
             <tr>
               <th>Produto</th>
+              <th class="num">Por unidade</th>
+              <th class="num">Por hora</th>
+              <th class="num">Total</th>
               <th class="num">Vendidas</th>
-              <th class="num">Lucro por unidade</th>
-              <th class="num">Lucro por hora</th>
               <th class="num">Margem</th>
-              <th class="num">Lucro</th>
             </tr>
           </thead>
           <tbody id="painelProdutos"></tbody>
