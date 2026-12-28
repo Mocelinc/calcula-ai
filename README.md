@@ -65,7 +65,7 @@ Lucro e caixa separados, comparados com o período anterior. Mostra o lucro por 
 
 **Cuida dos pedidos:** do orçamento à entrega, com fila de impressão, clientes e pagamento em partes. A tela Hoje mostra só o que pede uma ação sua.
 
-**Cria peças com nome:** cole uma lista e baixe um `.3mf` de duas cores para cada linha. Tem chaveiro com nome, placa de carro, redondo com logo e carimbo, e avisa quando a letra fica fina demais para o bico.
+**Cria chaveiros e carimbos:** cole uma lista de nomes, ponha a logo do cliente ou use os dois. A imagem vira contorno no próprio aparelho, e cada linha vira um `.3mf` pronto para o Bambu Studio. O app avisa quando o traço fica fino demais para o bico.
 
 **E também:** custo calculado sozinho quando você salva a peça no Bambu Studio (com o servidor de casa), cadastro de produtos com foto e custo médio, orçamento pronto para mandar ao cliente, backup em um arquivo só, instalação no celular e uso sem internet.
 

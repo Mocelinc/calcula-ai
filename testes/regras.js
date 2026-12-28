@@ -660,6 +660,44 @@ teste("criar: mede o traço, o vão, e não confunde quina com traço fino", () 
   const triangulo = Forma.medir([{ fora: [[0, 0], [10, 0], [5, 8]], furos: [] }]);
   if (triangulo.traco < 1) throw new Error(`quina virou traço de ${triangulo.traco}`);
 });
+// Imagem de 200 x 100 com um anel de raio 40 e miolo de raio 20.
+const IMAGEM = (fundo, anel, miolo) => {
+  const d = new Uint8ClampedArray(200 * 100 * 4);
+  for (let y = 0; y < 100; y++) for (let x = 0; x < 200; x++) {
+    const r = Math.hypot(x + 0.5 - 100, y + 0.5 - 50);
+    d.set(r < 20 ? miolo : r < 40 ? anel : fundo, 4 * (y * 200 + x));
+  }
+  return Modelos.lerPontos(d, 200, 100);
+};
+const BRANCO = [255, 255, 255, 255], PRETO = [0, 0, 0, 255], VAZIO = [0, 0, 0, 0], AMARELO = [255, 225, 0, 255];
+const formaDa = (img, ajuste) => { const v = Modelos.vetorizar(img, ajuste); return [v.areas.length, v.areas[0].furos.length, Math.round(v.l), Math.round(v.a)]; };
+teste("criar: a logo sai da imagem seja qual for a cor e o fundo", () => {
+  const anel = [1, 1, 80, 80];
+  igual(formaDa(IMAGEM(BRANCO, PRETO, BRANCO)), anel);
+  igual(formaDa(IMAGEM(BRANCO, AMARELO, BRANCO)), anel);       // claro no claro
+  igual(formaDa(IMAGEM(PRETO, BRANCO, PRETO)), anel);          // claro no escuro
+  igual(formaDa(IMAGEM(VAZIO, AMARELO, BRANCO)), anel);        // sem fundo, com branco no meio
+  igual(formaDa(IMAGEM(VAZIO, BRANCO, VAZIO)), anel);          // logo branca sem fundo
+});
+teste("criar: os ajustes da logo separam uma segunda cor e engrossam", () => {
+  const duas = IMAGEM(BRANCO, PRETO, AMARELO);
+  igual(formaDa(duas, { corte: 0.3 }), [1, 0, 80, 80]); igual(formaDa(duas, { corte: 0.8 }), [1, 1, 80, 80]);
+  igual(formaDa(IMAGEM(BRANCO, PRETO, BRANCO), { engrossar: 5 }), [1, 1, 90, 90]);
+  igual(formaDa(IMAGEM(BRANCO, PRETO, BRANCO), { inverter: true })[0], 2);
+});
+teste("criar: imagem de uma cor só é recusada", () => {
+  let erro = "";
+  try { IMAGEM(BRANCO, BRANCO, BRANCO); } catch (e) { erro = e.message; }
+  igual(erro.includes("uma cor só"), true);
+});
+teste("criar: carimbo sai espelhado, numa cor só, e a logo cabe na largura", () => {
+  // Um "L": a perna curta fica à direita no desenho e à esquerda no carimbo.
+  const L = { areas: [{ fora: [[-10, -10], [10, -10], [10, -6], [-6, -6], [-6, 10], [-10, 10]], furos: [] }], l: 20, a: 20, raio: 15 };
+  const p = Modelos.LISTA.carimbo.montar("", null, Criar.medidas({ larguraMax: 40, logo: 90, contorno: 2 }), L);
+  const direita = p.letras[0].fora.filter(([x]) => x > 0).length;
+  igual([p.umaCor, Math.round(p.logo), Math.round(p.largura), direita], [true, 36, 40, 4]);
+  igual(Chaveiro.partes(p).map((x) => x.filamento), [1, 1]);
+});
 teste("criar: soma de verificação do zip", () => {
   igual(Arquivo3D.crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
 });

@@ -1,18 +1,20 @@
 /* =========================================================================
    Calcula.AI — criar/tela.js
    Tela Criar: a pessoa escolhe o modelo, cola uma lista de nomes, vê cada peça
-   e baixa um arquivo por nome, ou leva a lista para um pedido. Nada sai do aparelho e a lista não é guardada; só os
-   limites de letra fina ficam salvos, com os outros ajustes.
+   e baixa um arquivo por nome, ou leva a lista para um pedido. Pode pôr a logo
+   de um cliente, que vira contorno aqui mesmo. Nada sai do aparelho, e a lista
+   e a imagem não são guardadas; só os limites de letra fina ficam salvos.
    Público: UI.Criar.{ bind, abrir, atualizar }
    ========================================================================= */
 
 UI.Criar = (() => {
   const $ = UI.$;
-  const MEDIDAS = { altura: "criarAltura", larguraMax: "criarLargura", base: "criarBase", relevo: "criarRelevo", contorno: "criarContorno", furo: "criarFuro" };
+  const MEDIDAS = { altura: "criarAltura", logo: "criarTamanhoLogo", larguraMax: "criarLargura", base: "criarBase", relevo: "criarRelevo", contorno: "criarContorno", furo: "criarFuro" };
   const LIMITES = { "0.2": "criarLimite02", "0.4": "criarLimite04" };
 
   let modelo = "nome", fonte = "reta", bico = "0.4";
-  let logo = null, imagem = null;      // o contorno lido e o arquivo de onde ele veio
+  let imagem = null, logo = null;      // a imagem aberta e o contorno tirado dela
+  let leitura = 0;
   let pecas = [];          // uma por nome: { nome, arquivo, forma } ou { nome, erro }
   let rodada = 0, espera = null;
 
@@ -30,6 +32,7 @@ UI.Criar = (() => {
 
   function avisos(f) {
     const sai = [], limite = limiteDo(bico), fina = Criar.letraFina(f, limite);
+    if (f.logo && f.logo < medidas().logo - 0.05) sai.push(`Logo reduzida para ${mm1(f.logo)} mm para caber na largura máxima.`);
     if (f.reduzida) sai.push(`Letra reduzida para ${mm(f.altura)} para caber na largura máxima.`);
     if (fina) {
       const oque = [fina.traco && `traço de ${mm(f.traco)}`, fina.vao && `vão de ${mm(f.vao)}`].filter(Boolean).join(" e ");
@@ -38,7 +41,8 @@ UI.Criar = (() => {
       const largura = fina.largura > medidas().larguraMax ? ` e a largura máxima para ${fina.largura} mm` : "";
       const troca = bico !== "0.2" && !Criar.letraFina(f, limiteDo("0.2")) ? "use o bico 0.2" : "";
       const maior = porAltura ? `aumente a letra para ${mm1(fina.altura)} mm${largura}` : `aumente ${M.largura === "Diâmetro" ? "o diâmetro" : "a largura"} para ${fina.largura} mm`;
-      const saida = [cabe && maior, troca].filter(Boolean).join(" ou ") || "tente outra fonte ou um texto mais curto";
+      const comLogo = M.logo && logo;
+      const saida = comLogo ? [fina.largura <= Criar.FAIXAS.larguraMax[1] && `aumente as medidas até a peça ter uns ${fina.largura} mm de largura`, fina.traco && !fina.vao && "engrosse o traço da logo", troca].filter(Boolean).join(", ou ") || "use uma logo mais simples" : [cabe && maior, troca].filter(Boolean).join(" ou ") || "tente outra fonte ou um texto mais curto";
       sai.push(`Fino para o bico ${bico}: ${oque}, e o mínimo é ${mm(limite)}. ${saida[0].toUpperCase()}${saida.slice(1)}.`);
     }
     return sai;
@@ -53,12 +57,19 @@ UI.Criar = (() => {
       <g class="criar-fino">${marcas}</g></svg>`;
   }
 
+  /** O carimbo desvirado, como ele marca o papel. */
+  function noPapel(f) {
+    const l = f.largura + 2, a = f.comprimento + 2;
+    return `<figure class="criar-papel"><svg viewBox="${-l / 2} ${-a / 2} ${l} ${a}" role="img" aria-label="Como fica carimbado">
+      <path transform="scale(-1 1)" fill-rule="evenodd" d="${Forma.caminho(f.letras)}"/></svg><figcaption class="hint">Carimbado</figcaption></figure>`;
+  }
+
   function cartao(p, i) {
     const nome = UI.escapeHtml(p.nome);
     if (p.erro) return `<article class="item-card criar-cartao"><strong>${nome}</strong><p class="criar-aviso">${UI.escapeHtml(p.erro)}</p></article>`;
     const f = p.forma;
     return `<article class="item-card criar-cartao">
-      ${desenho(f)}
+      ${desenho(f)}${f.umaCor ? noPapel(f) : ""}
       <div class="criar-linha"><div><strong>${nome}</strong>
         <span class="hint">${mm1(f.largura)} × ${mm1(f.comprimento)} × ${mm1(f.espessura)} mm</span></div>
         <button type="button" class="btn btn-secondary btn-sm" data-baixar="${i}" aria-label="Baixar ${nome}">Baixar</button></div>
@@ -72,12 +83,11 @@ UI.Criar = (() => {
     $("criarPecas").innerHTML = pecas.map(cartao).join("");
     $("criarVazio").hidden = pecas.length > 0;
     const notas = [];
-    if (finas) notas.push(`${Formato.plural(finas, "nome")} com letra fina para o bico ${bico}.`);
-    if (erros) notas.push(`${Formato.plural(erros, "nome")} sem arquivo: veja o motivo no cartão.`);
+    if (finas) notas.push(`${Formato.plural(finas, "peça")} com traço fino para o bico ${bico}.`);
+    if (erros) notas.push(`${Formato.plural(erros, "peça")} sem arquivo: veja o motivo no cartão.`);
     if (lista.repetidos.length) notas.push(`Repetido na lista: ${lista.repetidos.join(", ")}. Cada linha gera o seu arquivo.`);
     if (lista.longos.length) notas.push(`Passou de ${Criar.MAX_LETRAS} letras e ficou de fora: ${lista.longos.map((n) => `${n.slice(0, 20)}…`).join(", ")}.`);
     if (lista.cortados) notas.push(`A lista vai até ${Criar.MAX_NOMES} nomes; ${lista.cortados} ficaram de fora.`);
-    if (Modelos.LISTA[modelo].aviso && boas.length) notas.unshift(Modelos.LISTA[modelo].aviso);
     $("criarNotas").textContent = notas.join(" ");
     $("criarNotas").hidden = !notas.length;
     $("btnCriarTodos").disabled = $("btnCriarPedido").disabled = !boas.length;
@@ -89,7 +99,7 @@ UI.Criar = (() => {
   async function atualizar() {
     const esta = ++rodada, lista = Criar.lerLista($("criarLista").value), m = medidas();
     const M = Modelos.LISTA[modelo], comLogo = M.logo ? logo : null;
-    // O redondo sai também só com a logo, sem nome nenhum.
+    // Com logo, a peça sai também sem nome nenhum.
     const nomes = lista.nomes.length || !comLogo ? lista.nomes : [""];
     if (!nomes.length) { pecas = []; mostrar(lista); return; }
     $("btnCriarTodos").disabled = $("btnCriarPedido").disabled = true;
@@ -103,7 +113,7 @@ UI.Criar = (() => {
       $("criarNotas").hidden = false;
       return;
     }
-    const arquivos = Criar.nomesDeArquivo(nomes.map((n) => n || "Logo"), `${M.prefixo} - `), novas = [], prontas = new Map();
+    const arquivos = Criar.nomesDeArquivo(nomes.map((n) => n || "Logo"), `${M.rotulo} - `), novas = [], prontas = new Map();
     for (const [i, escrito] of nomes.entries()) {
       const texto = M.texto ? M.texto(escrito) : escrito, nome = texto || "Logo";
       if (esta !== rodada) return;          // a pessoa mexeu de novo: vale a rodada nova
@@ -148,36 +158,75 @@ UI.Criar = (() => {
       await respirar();
     }
     if (prontos.length === 1) entregar(prontos[0].dados, prontos[0].nome, "model/3mf");
-    else if (prontos.length) entregar(await Arquivo3D.zip(prontos), `${Modelos.LISTA[modelo].prefixo} - ${prontos.length} nomes.zip`, "application/zip");
+    else if (prontos.length) entregar(await Arquivo3D.zip(prontos), `${Modelos.LISTA[modelo].rotulo} - ${prontos.length} nomes.zip`, "application/zip");
     if (falhou.length) UI.flash(`Sem arquivo, o desenho saiu com defeito: ${falhou.join(", ")}. Mude um pouco o tamanho.`);
     else UI.flash(prontos.length === 1 ? "Arquivo pronto. Confira no Bambu Studio antes de imprimir." : `${prontos.length} arquivos prontos, num zip. Confira no Bambu Studio antes de imprimir.`);
   }
 
   // ---------------------------------------------------------------- Modelo
 
+  /** Chaveiro ou carimbo: troca os formatos oferecidos e fica no primeiro. */
+  function trocarTipo(tipo) {
+    const formatos = Object.entries(Modelos.LISTA).filter(([, M]) => M.tipo === tipo);
+    $("criarModelo").innerHTML = formatos.map(([k, M], i) =>
+      `<button type="button" class="chip${i ? "" : " is-active"}" data-valor="${k}" aria-pressed="${!i}">${M.formato}</button>`).join("");
+    trocarModelo(formatos[0][0]);
+  }
+
   /** Mostra só o que o modelo usa, com as medidas de partida dele. */
   function trocarModelo(qual) {
     modelo = qual;
-    const M = Modelos.LISTA[qual], padrao = { ...Criar.PADRAO, ...M.padrao };
-    for (const [k, id] of Object.entries(MEDIDAS)) {
-      $(id).value = padrao[k];
-      $(id).closest(".field").hidden = !M.campos.includes(k);
-    }
+    const M = Modelos.LISTA[qual], padrao = { ...Criar.PADRAO, ...M.padrao }, ehCarimbo = M.tipo === "carimbo";
+    for (const [k, id] of Object.entries(MEDIDAS)) $(id).value = padrao[k];
     $("criarLarguraRotulo").textContent = M.largura || "Largura máxima";
+    $("criarBaseRotulo").textContent = ehCarimbo ? "Altura do bloco" : "Espessura da placa";
     $("criarCampoLogo").hidden = !M.logo;
-    $("criarCampoCorNome").hidden = qual === "carimbo";
-    $("criarListaRotulo").textContent = qual === "placa" ? "Placas, uma por linha" : M.logo ? "Nomes, um por linha (opcional)" : qual === "carimbo" ? "Textos, um por linha" : "Nomes, um por linha";
-    $("criarPecas").classList.toggle("criar-uma-cor", qual === "carimbo");
+    $("criarCores").hidden = ehCarimbo;
+    $("criarPecas").classList.toggle("criar-uma-cor", ehCarimbo);
+    arrumarCampos();
     agendar();
   }
 
-  async function lerImagem() {
-    logo = null;
+  /** O tamanho da logo só aparece com imagem, e o texto vira opcional. */
+  function arrumarCampos() {
+    const M = Modelos.LISTA[modelo], comLogo = M.logo && imagem;
+    for (const [k, id] of Object.entries(MEDIDAS)) $(id).closest(".field").hidden = !M.campos.includes(k) || (k === "logo" && !comLogo);
+    $("criarLogoAjustes").hidden = !imagem;
+    $("criarListaRotulo").textContent = (modelo === "placa" ? "Placas, uma por linha" : M.tipo === "carimbo" ? "Textos, um por linha" : "Nomes, um por linha") + (comLogo ? " (opcional)" : "");
+  }
+
+  // ------------------------------------------------------------------ Logo
+
+  async function abrirLogo(arquivo) {
+    const esta = ++leitura;
+    imagem = logo = null;
     $("criarLogoErro").textContent = "";
-    const esta = imagem;
-    if (esta) {
-      try { const lida = await Modelos.lerLogo(esta, $("criarLogoClara").checked); if (esta !== imagem) return; logo = lida; }
-      catch (e) { if (esta === imagem) $("criarLogoErro").textContent = e.message; }
+    if (arquivo) {
+      try {
+        const aberta = await Modelos.abrirImagem(arquivo);
+        if (esta !== leitura) return;       // escolheu outra enquanto esta abria
+        imagem = aberta;
+        URL.revokeObjectURL($("criarLogoOriginal").src);
+        $("criarLogoOriginal").src = URL.createObjectURL(arquivo);
+        $("criarLogoCorte").value = Math.round((1 - aberta.corte) * 100);
+        $("criarLogoEngrossar").value = 0;
+        $("criarLogoInverter").checked = false;
+      } catch (e) { if (esta !== leitura) return; $("criarLogoErro").textContent = e.message; }
+    }
+    if (!imagem) $("criarLogo").value = "";
+    arrumarCampos();
+    contornarLogo();
+  }
+
+  /** Refaz o contorno com os controles e mostra ao lado da imagem original. */
+  function contornarLogo() {
+    logo = null;
+    if (imagem) {
+      $("criarLogoErro").textContent = imagem.pequena ? "Imagem pequena: os cantos saem arredondados. Se puder, peça uma maior ao cliente." : "";
+      try {
+        logo = Modelos.vetorizar(imagem, { corte: 1 - $("criarLogoCorte").value / 100, engrossar: Number($("criarLogoEngrossar").value), inverter: $("criarLogoInverter").checked });
+      } catch (e) { $("criarLogoErro").textContent = e.message; }
+      $("criarLogoContorno").innerHTML = logo ? `<svg viewBox="${-logo.l / 2} ${-logo.a / 2} ${logo.l} ${logo.a}" role="img" aria-label="Contorno tirado da imagem"><path fill-rule="evenodd" d="${Forma.caminho(logo.areas)}"/></svg>` : "";
     }
     agendar();
   }
@@ -246,9 +295,16 @@ UI.Criar = (() => {
       });
     }
     $("criarLista").addEventListener("input", agendar);
+    escolher("criarTipo", trocarTipo);
     escolher("criarModelo", trocarModelo);
-    $("criarLogo").addEventListener("change", () => { imagem = $("criarLogo").files[0] || null; lerImagem(); });
-    $("criarLogoClara").addEventListener("change", lerImagem);
+    trocarTipo("chaveiro");
+    $("criarLogo").addEventListener("change", () => abrirLogo($("criarLogo").files[0]));
+    $("btnCriarSemLogo").addEventListener("click", () => abrirLogo(null));
+    let puxando = null;
+    ["criarLogoCorte", "criarLogoEngrossar", "criarLogoInverter"].forEach((id) => $(id).addEventListener("input", () => {
+      clearTimeout(puxando);
+      puxando = setTimeout(contornarLogo, 80);
+    }));
     $("btnCriarPedido").addEventListener("click", fazerPedido);
     escolher("criarFonte", (v) => { fonte = v; agendar(); });
     escolher("criarBico", (v) => { bico = v; mostrar(Criar.lerLista($("criarLista").value)); });

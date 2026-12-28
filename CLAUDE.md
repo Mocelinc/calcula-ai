@@ -41,8 +41,8 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
 | Tela Despesas | `js/modulos/resultados/despesas.js` |
 | Tela Criar: lista de nomes, prévia, baixar e fazer pedido | `js/modulos/criar/tela.js` |
-| Modelos do Criar: placa de carro, redondo com logo, carimbo e o que cada um pergunta | `js/modulos/criar/modelos.js` |
-| Chaveiro com nome, as fontes e as letras em milímetros | `js/modulos/criar/chaveiro.js` |
+| Formatos do Criar (placa de carro, redondo, carimbos), o que cada um pergunta, e a imagem que vira logo | `js/modulos/criar/modelos.js` |
+| Chaveiro que acompanha o desenho, as fontes e as letras em milímetros | `js/modulos/criar/chaveiro.js` |
 | Limite de letra fina, medidas aceitas e nome dos arquivos | `js/modulos/criar/regras.js` |
 | Do desenho à malha: contorno, furo, triângulos e medir o traço | `js/modulos/criar/forma.js` |
 | Escrever o `.3mf` de duas cores e o `.zip` | `js/modulos/criar/arquivo.js` |

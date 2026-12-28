@@ -1,7 +1,7 @@
 /* =========================================================================
    Calcula.AI — criar/chaveiro.js
-   O modelo "Chaveiro com nome": placa que acompanha as letras, argola à
-   esquerda e o nome em relevo. Cada cor é uma parte. O nome fica inteiro
+   O chaveiro com nome, logo ou os dois: placa que acompanha o desenho, argola
+   à esquerda e o desenho em relevo. Cada cor é uma parte. O nome fica inteiro
    acima da placa, então a impressora troca de cor uma vez só.
    Precisa do canvas do navegador para desenhar a letra; não mexe na tela.
    ========================================================================= */
@@ -48,18 +48,23 @@ const Chaveiro = (() => {
   }
 
   /** Desenha o nome numa grade de 0 a 1. O (0, 0) em mm é o começo da linha de base. */
-  function _desenhar(nome, fonte, px, mm, folga) {
+  function _desenhar(nome, fonte, px) {
     const c = _tela();
     _usar(c, fonte, px);
-    const m = c.measureText(nome), borda = Math.ceil(folga / mm) + 2;
+    const m = c.measureText(nome), borda = 2;
     const x0 = Math.ceil(m.actualBoundingBoxLeft) + borda, y0 = Math.ceil(m.actualBoundingBoxAscent) + borda;
-    const l = x0 + Math.ceil(m.actualBoundingBoxRight) + borda, a = y0 + Math.ceil(m.actualBoundingBoxDescent) + borda;
-    c.canvas.width = l; c.canvas.height = a;
+    c.canvas.width = x0 + Math.ceil(m.actualBoundingBoxRight) + borda;
+    c.canvas.height = y0 + Math.ceil(m.actualBoundingBoxDescent) + borda;
     _usar(c, fonte, px);      // mudar o tamanho apaga a fonte
     c.fillText(nome, x0, y0);
-    const d = c.getImageData(0, 0, l, a).data, v = new Float32Array(l * a);
+    return { ..._grade(c), x0, y0 };
+  }
+
+  /** O que foi pintado no canvas, de 0 a 1. */
+  function _grade(c) {
+    const l = c.canvas.width, a = c.canvas.height, d = c.getImageData(0, 0, l, a).data, v = new Float32Array(l * a);
     for (let i = 0; i < v.length; i++) v[i] = d[4 * i + 3] / 255;
-    return { l, a, v, x0, y0 };
+    return { l, a, v };
   }
 
   /** As letras em mm; o (0, 0) é o começo da linha de base. */
@@ -67,7 +72,7 @@ const Chaveiro = (() => {
     const c = _tela();
     _usar(c, fonte, 1000);
     const cap = c.measureText("H").actualBoundingBoxAscent / 1000;
-    const g = _desenhar(nome, fonte, altura / cap / PONTO, PONTO, 0);
+    const g = _desenhar(nome, fonte, altura / cap / PONTO);
     const soltas = Forma.contornos(g, PONTO).map((v) => Forma.simplificar(v, 0.01)).filter((v) => Math.abs(Forma.area(v)) > 0.02);
     const lista = Forma.mover(Forma.areas(soltas), -g.x0 * PONTO, g.y0 * PONTO);
     if (!lista.length) throw new Error("nome sem desenho");
@@ -88,44 +93,69 @@ const Chaveiro = (() => {
     };
   }
 
+  /** A logo com `lado` mm na maior medida, centrada em (cx, cy). */
+  function posicionar(logo, lado, cx, cy) {
+    const k = lado / Math.max(logo.l, logo.a), m = (c) => c.map(([x, y]) => [x * k + cx, y * k + cy]);
+    return logo.areas.map((g) => ({ fora: m(g.fora), furos: g.furos.map(m) }));
+  }
+
   /**
-   * @param {string} nome
+   * A placa que acompanha o desenho, já com a argola à esquerda.
+   * @param {Array} desenho áreas em mm
+   * @param {number[]} barra [x1, y1, x2, y2] que segura pedaços separados
+   * @param {number} cy altura do centro da argola
+   */
+  function _placaEmVolta(desenho, barra, cy, m) {
+    const [x1, y1, x2, y2] = Forma.caixa(desenho), P = PONTO_PLACA;
+    const raioFora = m.furo / 2 + m.parede, cx = x1 - m.contorno - m.furo / 2;
+    // Logo com partes soltas pode deixar a placa em pedaços: arredondar mais os
+    // cantos de dentro vai fechando os vãos até sobrar uma peça só.
+    for (const raio of [1, 3, 8, 20, 45]) {
+      const borda = m.contorno + raio + raioFora * 2 + 2, c = _tela();
+      c.canvas.width = Math.ceil((x2 - x1 + 2 * borda) / P);
+      c.canvas.height = Math.ceil((y2 - y1 + 2 * borda) / P);
+      const ox = x1 - borda, oy = y2 + borda;
+      c.setTransform(1 / P, 0, 0, 1 / P, -ox / P, oy / P);
+      c.fill(new Path2D(Forma.caminho(desenho)), "evenodd");
+      c.fillRect(barra[0], -barra[3], barra[2] - barra[0], barra[3] - barra[1]);
+      // A argola entra menor porque cresce junto com o desenho.
+      c.beginPath();
+      c.arc(cx, -cy, Math.max(0.5, raioFora - m.contorno), 0, 2 * Math.PI);
+      c.fill();
+      const cheia = Forma.crescer(_grade(c), m.contorno / P, raio / P);
+      const placa = Forma.mover(Forma.areas(Forma.contornos(cheia, P).map((v) => Forma.simplificar(v, 0.03))), ox, oy)
+        .map((f) => ({ fora: f.fora, furos: [] }));      // buraco no meio da placa só enfraquece
+      if (placa.length !== 1) continue;
+      placa[0].furos.push(Forma.circulo(cx, cy, m.furo / 2).reverse());
+      return placa;
+    }
+    throw new Error("placa em pedaços");
+  }
+
+  /**
+   * @param {string} nome pode vir vazio quando há logo
    * @param {{familia:string, espaco:number}} fonte já carregada
    * @param {object} m Criar.medidas()
+   * @param {{areas:Array, l:number, a:number}} [logo] fica à esquerda do nome
    * @returns áreas em mm, centralizadas, com tudo o que a tela precisa dizer
    */
-  function montar(nome, fonte, m) {
+  function montar(nome, fonte, m, logo) {
     // Quanto a letra mede numa fonte de 1000 pontos, para achar o tamanho certo.
     const c = _tela();
     _usar(c, fonte, 1000);
     const cap = c.measureText("H").actualBoundingBoxAscent / 1000, med = c.measureText(nome);
-    const largura1 = (med.actualBoundingBoxLeft + med.actualBoundingBoxRight) / 1000 / cap;   // por mm de altura
-    const fixo = 2 * m.contorno + m.furo + m.parede;      // placa dos dois lados e a argola
-    const altura = Math.min(m.altura, Math.max(1, (m.larguraMax - fixo) / largura1));
+    const doNome = nome ? (med.actualBoundingBoxLeft + med.actualBoundingBoxRight) / 1000 / cap * m.altura : 0;
+    const daLogo = logo ? m.logo * logo.l / Math.max(logo.l, logo.a) : 0, vao = nome && logo ? Math.max(2, m.altura / 4) : 0;
+    const livre = m.larguraMax - 2 * m.contorno - m.furo - m.parede;      // placa dos dois lados e a argola
+    const k = Math.min(1, livre / (doNome + vao + daLogo));
+    const altura = nome ? Math.max(1, m.altura * k) : 0, lado = m.logo * k;
 
-    // Letras
-    const nomeEmMm = letras(nome, fonte, altura);
-    const [x1, , x2] = Forma.caixa(nomeEmMm);
-
-    // Placa: as letras crescidas, uma barra que segura palavras separadas e a argola
-    const raioFora = m.furo / 2 + m.parede, cx = x1 - m.contorno - m.furo / 2, cy = altura / 4;
-    const p = _desenhar(nome, fonte, altura / cap / PONTO_PLACA, PONTO_PLACA, m.contorno + raioFora * 2 + 2);
-    const crua = { l: p.l, a: p.a, v: p.v };
-    const ponto = (x, y) => [Math.round(p.x0 + x / PONTO_PLACA), Math.round(p.y0 - y / PONTO_PLACA)];
-    const [bx1, by1] = ponto(x1, altura / 2), [bx2, by2] = ponto(x2, 0);
-    for (let y = by1; y <= by2; y++) crua.v.fill(1, y * p.l + bx1, y * p.l + bx2 + 1);
-    // A argola entra menor porque cresce junto com as letras.
-    const [ax, ay] = ponto(cx, cy), ra = Math.max(0.5, (raioFora - m.contorno) / PONTO_PLACA);
-    for (let y = -Math.ceil(ra); y <= ra; y++) for (let x = -Math.ceil(ra); x <= ra; x++) {
-      if (x * x + y * y <= ra * ra) crua.v[(ay + y) * p.l + ax + x] = 1;
-    }
-    const cheia = Forma.crescer(crua, m.contorno / PONTO_PLACA, 1 / PONTO_PLACA);
-    const placa = Forma.mover(Forma.areas(Forma.contornos(cheia, PONTO_PLACA).map((v) => Forma.simplificar(v, 0.03))), -p.x0 * PONTO_PLACA, p.y0 * PONTO_PLACA)
-      .map((f) => ({ fora: f.fora, furos: [] }));      // buraco no meio da placa só enfraquece
-    if (placa.length !== 1) throw new Error("placa em pedaços");
-    placa[0].furos.push(Forma.circulo(cx, cy, m.furo / 2).reverse());
-
-    return { ...pronta(nome, altura, m, nomeEmMm, placa), reduzida: altura < m.altura - 0.005 };
+    const desenho = nome ? letras(nome, fonte, altura) : [], meio = altura / 2;
+    if (logo) desenho.push(...posicionar(logo, lado, nome ? Forma.caixa(desenho)[0] - vao * k - daLogo * k / 2 : 0, meio));
+    const [x1, , x2] = Forma.caixa(desenho);
+    const barra = nome ? [x1, 0, x2, meio] : [x1, -1.5, 0, 1.5];
+    const placa = _placaEmVolta(desenho, barra, logo ? meio : altura / 4, m);
+    return { ...pronta(nome, altura, m, desenho, placa), reduzida: nome !== "" && altura < m.altura - 0.005, logo: logo ? lado : 0 };
   }
 
   /** As duas partes, conferidas. Malha com defeito para aqui e não vira arquivo. */
@@ -141,5 +171,5 @@ const Chaveiro = (() => {
   /** @returns {Promise<Uint8Array>} o .3mf */
   async function arquivo(peca) { return Arquivo3D.tresMF(peca.nome, partes(peca)); }
 
-  return { FONTES, carregarFonte, letras, pronta, montar, partes, arquivo };
+  return { FONTES, carregarFonte, letras, posicionar, pronta, montar, partes, arquivo };
 })();

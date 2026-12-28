@@ -14,6 +14,7 @@ const Criar = (() => {
   /** Medidas de partida do chaveiro, em mm. */
   const PADRAO = {
     altura: 12,        // altura da letra maiúscula
+    logo: 25,          // maior lado da logo
     larguraMax: 90,    // peça inteira, com a argola
     base: 2,           // espessura da placa
     relevo: 1,         // quanto o nome sobe da placa
@@ -23,7 +24,7 @@ const Criar = (() => {
   };
 
   const FAIXAS = {
-    altura: [4, 60], larguraMax: [30, 170], base: [0.8, 20],
+    altura: [4, 60], logo: [8, 150], larguraMax: [30, 170], base: [0.8, 20],
     relevo: [0.4, 4], contorno: [1.2, 8], furo: [2, 10],
   };
 

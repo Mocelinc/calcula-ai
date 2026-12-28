@@ -440,7 +440,7 @@
     <header class="view-header">
       <div>
         <h2>Criar</h2>
-        <p class="hint">Escolha o modelo, cole a lista e baixe um arquivo para cada nome, com as cores em partes separadas.</p>
+        <p class="hint">Escolha chaveiro ou carimbo, ponha nomes, uma logo ou os dois, e baixe os arquivos prontos para o Bambu Studio.</p>
       </div>
       <div class="cabecalho-botoes">
         <button type="button" id="btnCriarPedido" class="btn btn-ghost" disabled>Fazer pedido</button>
@@ -451,22 +451,35 @@
     <div class="criar-grade">
       <div class="card criar-form">
         <div>
-          <span class="label-como">Modelo</span>
-          <div class="chip-row" id="criarModelo" role="group" aria-label="Modelo">
-            <button type="button" class="chip is-active" data-valor="nome" aria-pressed="true">Chaveiro com nome</button>
-            <button type="button" class="chip" data-valor="placa" aria-pressed="false">Placa de carro</button>
-            <button type="button" class="chip" data-valor="redondo" aria-pressed="false">Redondo com logo</button>
+          <span class="label-como">O que você vai criar</span>
+          <div class="chip-row" id="criarTipo" role="group" aria-label="O que você vai criar">
+            <button type="button" class="chip is-active" data-valor="chaveiro" aria-pressed="true">Chaveiro</button>
             <button type="button" class="chip" data-valor="carimbo" aria-pressed="false">Carimbo</button>
           </div>
         </div>
-        <div class="field" id="criarCampoLogo" hidden>
-          <label for="criarLogo">Logo <span class="opcional">(PNG, SVG ou JPG de uma cor só)</span></label>
-          <input type="file" id="criarLogo" accept="image/png,image/svg+xml,image/jpeg,image/webp" />
-          <label class="check" for="criarLogoClara">
-            <input type="checkbox" id="criarLogoClara" />
-            <span>Usar a parte clara do desenho</span>
-          </label>
+        <div>
+          <span class="label-como">Formato</span>
+          <div class="chip-row" id="criarModelo" role="group" aria-label="Formato"></div>
+        </div>
+        <div class="field" id="criarCampoLogo">
+          <label for="criarLogo">Logo ou imagem <span class="opcional">(opcional)</span></label>
+          <input type="file" id="criarLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp" />
           <p class="criar-aviso" id="criarLogoErro" role="status"></p>
+          <div id="criarLogoAjustes" class="criar-logo" hidden>
+            <div class="criar-logo-par">
+              <figure><img id="criarLogoOriginal" alt="Imagem escolhida" /><figcaption class="hint">Imagem</figcaption></figure>
+              <figure><div id="criarLogoContorno"></div><figcaption class="hint">O que vai para a peça</figcaption></figure>
+            </div>
+            <label for="criarLogoCorte">Quanto da imagem entra</label>
+            <input type="range" id="criarLogoCorte" min="3" max="97" />
+            <label for="criarLogoEngrossar">Engrossar o traço</label>
+            <input type="range" id="criarLogoEngrossar" min="0" max="20" value="0" />
+            <label class="check" for="criarLogoInverter">
+              <input type="checkbox" id="criarLogoInverter" />
+              <span>Trocar o cheio pelo vazio</span>
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCriarSemLogo">Tirar a imagem</button>
+          </div>
         </div>
         <div class="field">
           <label for="criarLista" id="criarListaRotulo">Nomes, um por linha</label>
@@ -493,21 +506,27 @@
             <div class="input-unidade"><input type="number" id="criarAltura" step="0.5" inputmode="decimal" /><span>mm</span></div>
           </div>
           <div class="field">
+            <label for="criarTamanhoLogo">Tamanho da logo</label>
+            <div class="input-unidade"><input type="number" id="criarTamanhoLogo" step="1" inputmode="decimal" /><span>mm</span></div>
+          </div>
+          <div class="field">
             <label for="criarLargura" id="criarLarguraRotulo">Largura máxima</label>
             <div class="input-unidade"><input type="number" id="criarLargura" step="1" inputmode="decimal" /><span>mm</span></div>
           </div>
         </div>
+        <div id="criarCores">
         <div class="field-row two-col">
           <div class="field">
             <label for="criarCorPlaca">Cor da placa</label>
             <input type="color" id="criarCorPlaca" value="#1f3a5f" />
           </div>
-          <div class="field" id="criarCampoCorNome">
-            <label for="criarCorNome">Cor do nome</label>
+          <div class="field">
+            <label for="criarCorNome">Cor do desenho</label>
             <input type="color" id="criarCorNome" value="#ffffff" />
           </div>
         </div>
-        <p class="hint">As cores aqui são só da prévia. No Bambu Studio, a placa usa o filamento 1 e o nome, o filamento 2. O carimbo sai de uma cor só.</p>
+        <p class="hint">As cores aqui são só da prévia. No Bambu Studio, a placa usa o filamento 1 e o desenho, o filamento 2.</p>
+        </div>
         <div class="field">
           <label for="criarProduto">Produto do pedido <span class="opcional">(opcional)</span></label>
           <select id="criarProduto"><option value="">Sem cadastro</option></select>
@@ -516,7 +535,7 @@
           <summary>Espessura, furo e limite de letra fina</summary>
           <div class="field-row two-col">
             <div class="field">
-              <label for="criarBase">Espessura da placa</label>
+              <label for="criarBase" id="criarBaseRotulo">Espessura da placa</label>
               <div class="input-unidade"><input type="number" id="criarBase" step="0.1" inputmode="decimal" /><span>mm</span></div>
             </div>
             <div class="field">
