@@ -1,214 +1,164 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Calcula.AI" width="720">
+<img src="docs/banner.svg" alt="Calcula.AI" width="760">
 
-### Custos, preços e gestão para quem imprime em 3D
+<br>
 
-Descubra quanto realmente custa cada peça (filamento, energia, desgaste da máquina, seu tempo e o risco de falha), chegue num preço de venda consciente e acompanhe estoque, vendas e despesas no mesmo lugar.
+**Do custo da peça ao lucro do mês, para quem imprime em 3D.**
 
-[**🔗 Abrir a calculadora**](https://mocelinc.github.io/calcula-ai/)
+[**Abrir o app**](https://mocelinc.github.io/calcula-ai/) &nbsp;·&nbsp;
+[O que ele faz](#o-que-ele-faz) &nbsp;·&nbsp;
+[Como calcula](#como-o-preço-é-calculado) &nbsp;·&nbsp;
+[Seus dados](#onde-ficam-os-seus-dados) &nbsp;·&nbsp;
+[Rodar a sua cópia](#rodando-a-sua-cópia)
+
+<br>
+
+<img src="docs/telas/capa.webp" alt="A calculadora aberta no computador e o painel do mês aberto no celular" width="920">
+
+<sub>As telas desta página usam dados de exemplo.</sub>
 
 </div>
 
----
+## O problema
 
-## 🤖 Sobre o nome
+Quem imprime em 3D para vender costuma cobrar pelo peso do filamento e parar por aí. Ficam de fora a energia de oito horas de máquina ligada, o desgaste da impressora, o seu tempo, a embalagem e as peças que foram para o lixo.
 
-**Calcula.AI**, e o `.AI` não é enfeite: **o projeto inteiro foi construído em parceria com uma IA**, de regras de negócio e arquitetura a interface, paletas de cor, correção de bugs e deploy. A ideia, as decisões de produto e a validação são humanas; a implementação nasceu de uma conversa. O nome é uma piada honesta sobre a própria origem do projeto.
+O Calcula.AI põe tudo isso na conta, na hora, enquanto você digita. Depois que a peça sai da mesa, ele continua: desconta o filamento do rolo, registra a venda e mostra o que sobrou no mês.
 
----
+## O que ele faz
 
-## 🎯 O problema
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/telas/calculadora.webp" alt="Tela da calculadora, com o preço e de onde ele vem">
 
-Quem imprime em 3D pra vender costuma precificar no chute, normalmente só pelo peso do filamento. O que fica de fora:
+**Calcula o preço de verdade**
 
-- ⚡ A **energia** que a impressora consumiu durante 8 horas ligada
-- 🖨️ A **depreciação** da máquina: cada hora impressa gasta um pedaço dela
-- ⏱️ O **seu tempo** de preparo, remoção de suporte e acabamento
-- 💥 As peças que **falharam** e foram pro lixo
-- 📦 Embalagem, e o **lucro** que sobra depois de tudo isso
+Digite o tempo e o peso que o fatiador mostrou. O preço aparece na hora, com cada parte do custo à vista. Aceita peça de várias cores, mesa cheia e preço de vitrine (R$ 38,23 vira R$ 39,90).
+</td>
+<td width="50%" valign="top">
+<img src="docs/telas/estoque.webp" alt="Tela de estoque, com um cartão por rolo de filamento">
 
-O Calcula.AI junta tudo isso numa tela só, atualizando o preço enquanto você digita. Depois que a peça sai da mesa, ele continua a conta: desconta o filamento do rolo, registra a venda e mostra quanto sobrou no mês.
+**Cuida dos rolos**
 
----
+Um cartão por rolo, com o que resta em gramas. O peso desconta sozinho a cada impressão registrada, e o app avisa quando um rolo está perto do fim.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/telas/vendas.webp" alt="Tela de vendas e impressões, com custo, valor e lucro por linha">
 
-## ✨ O que ele faz
+**Registra cada impressão**
 
-**Calculadora**
-- Preço atualizado enquanto você digita, sem botão "calcular"
-- Tempo de impressão em horas e minutos, do jeito que o fatiador mostra
-- **Vários filamentos** na mesma peça, cada um com seu peso e seu preço por quilo
-- Preço do filamento **editável na hora**, só naquele orçamento: testa "e se o rolo custasse R$ 140?" sem mexer no cadastro
-- Lucro em botões de 50%, 75%, 100% e 200%, ou no valor que você quiser, com um selo que vai de *Baixa* a *Premium*
-- **Preço de vitrine**: arredonda para finais como R$ 44,90 (R$ 43,20 vira **R$ 44,90**)
-- **Modo lote**: imprimiu 10 peças na mesma mesa? Informe o tempo e o peso do lote inteiro e o custo é dividido entre elas
-- **Perda por falha** embutida no custo, pra cobrir as peças que vão pro lixo
-- Uma barra e uma lista que mostram **de onde vem o preço**, item por item
-- Um aviso de quantas peças como aquela pagam a sua impressora
-- **Copiar orçamento** gera o texto pronto pra mandar ao cliente, e **Salvar como produto** leva a peça e o custo para o cadastro
+Venda ou uso pessoal, com cliente, custo, lucro e pagamento. Dá para ver só o que falta receber.
+</td>
+<td width="50%" valign="top">
+<img src="docs/telas/painel.webp" alt="Painel do mês, com faturamento, despesas e resultado">
 
-**Estoque de filamentos**
-- Um cartão por rolo, com o que resta, o valor pago por quilo e uma barra de nível
-- O peso restante **se desconta sozinho** conforme você registra impressões
-- Aviso de estoque baixo e, quando já existe consumo registrado, uma estimativa de em quantos dias o rolo acaba
+**Fecha o mês**
 
-**Vendas e impressões**
-- Cada linha é uma impressão: venda ou uso pessoal, com cliente, quantidade, custo, valor, lucro e pagamento (pago, pendente ou parcial)
-- Uma impressão pode usar mais de um rolo
-- Filtros por período, por tipo e por vendas **a receber**
+Faturamento, despesas e resultado, comparados com o período anterior. No topo, o que pede atenção: rolo acabando e venda sem pagamento.
+</td>
+</tr>
+</table>
 
-**Produtos, despesas e painel**
-- Produtos com foto, preço de venda, custo médio e margem. O custo médio acompanha as impressões registradas
-- Despesas com categoria, fornecedor e quantidade
-- Painel com faturamento, despesas e resultado, comparados ao período anterior de mesma duração, e o total a receber
-- Uma lista do que **precisa de atenção**: rolos acabando e vendas ainda não pagas
-- Produtos que mais deram lucro, despesas por categoria e resumo mês a mês
+**E também:** cadastro de produtos com foto e custo médio, orçamento pronto para mandar ao cliente, backup em um arquivo só, instalação no celular e uso sem internet.
 
-**No dia a dia**
-- Funciona no computador e no celular
-- Dá para instalar o site no celular e abrir sem internet
-- Backup num arquivo `.json`, com as fotos dos produtos
-- **8 paletas de cor**, com amostras no menu:
+### Oito temas
 
-  🌙 **Escuras:** Dracula · Nord · Tokyo Night · Gruvbox · Catppuccin
-  ☀️ **Claras:** Minimalista · Ocean · Solarized
+<div align="center">
+<img src="docs/telas/temas.webp" alt="O painel nos oito temas: Dracula, Nord, Tokyo Night, Gruvbox, Catppuccin, Minimalista, Ocean e Solarized" width="920">
+</div>
 
----
+## Como o preço é calculado
 
-## 🧮 Como o cálculo funciona
+| Parte | Conta |
+| --- | --- |
+| Filamento | peso de cada material ÷ 1000 × preço por kg |
+| Energia | watts ÷ 1000 × horas × tarifa do kWh |
+| Depreciação | valor da máquina ÷ vida útil em horas × horas |
+| Mão de obra | minutos de preparo ÷ 60 × valor da sua hora |
+| **Custo** | soma de tudo + embalagem + extras, com a perda por falha |
+| **Preço** | custo + margem de lucro |
 
-```
-Filamento     = Σ (peso de cada material ÷ 1000) × preço por kg
-Energia       = (watts ÷ 1000) × horas de impressão × tarifa do kWh
-Depreciação   = (valor da máquina ÷ vida útil em horas) × horas de impressão
-Mão de obra   = (minutos de preparo ÷ 60) × valor da sua hora
+<details>
+<summary><b>Detalhes que mudam o número</b></summary>
 
-Custo base    = Filamento + Energia + Depreciação + Mão de obra + Embalagem + Extras
-Custo final   = Custo base × (1 + perda por falha)
-Preço         = Custo final × (1 + margem de lucro)
-```
+<br>
 
-No **modo lote**, filamento, energia, depreciação e mão de obra são divididos pela quantidade de peças, porque o tempo, o peso e o preparo informados cobrem a mesa inteira. Embalagem e extras continuam por peça: as peças imprimem juntas, mas cada uma vai no seu saquinho.
+- **Vários na mesma mesa:** filamento, energia, depreciação e mão de obra são divididos pela quantidade de peças. Embalagem e extras continuam por peça.
+- **Preço de vitrine:** sobe até o próximo múltiplo de R$ 5 e tira R$ 0,10. Nunca fica abaixo do preço calculado.
+- **Duas margens diferentes:** na calculadora, a margem é sobre o **custo** (100% dobra o preço). Em Produtos e no Painel, é a parte do **preço** que vira lucro. A mesma peça aparece com 100% em uma e 50% na outra.
+- **Valores de partida:** a impressora, os dois filamentos e a tarifa de energia vêm preenchidos com exemplos. Troque pelos seus antes de confiar no preço.
+- **Resultado do Painel:** faturamento − custo das peças vendidas − despesas lançadas. Uso pessoal não entra no faturamento.
 
-O **preço de vitrine** sobe até o próximo múltiplo de R$ 5 e tira R$ 0,10. Ele nunca fica abaixo do preço calculado.
+</details>
 
-> **Duas margens diferentes.** Na calculadora, a margem de lucro é aplicada **sobre o custo**: 100% quer dizer que, para cada R$ 1,00 de custo, você ganha R$ 1,00. Nas telas de Produtos e Painel, a margem é a parte do **preço** que vira lucro. A mesma peça aparece com 100% numa conta e 50% na outra.
+## Onde ficam os seus dados
 
-> **Confira os valores de partida.** Valor da sua hora, preparo, embalagem, extras e perda por falha começam em **zero**. Já a impressora, os dois filamentos e a tarifa de energia vêm preenchidos com **exemplos**: troque pelos seus antes de confiar no preço. Se a vida útil da máquina estiver em zero, a depreciação sai da conta.
+| | No site público | No seu servidor de casa |
+| --- | --- | --- |
+| **Onde ficam** | só no navegador em que você digitou | no aparelho e no seu servidor |
+| **Celular e PC veem o mesmo** | não | sim |
+| **Precisa de** | nada | uma chave de acesso, digitada uma vez por aparelho |
 
-No Painel, o resultado do período é `faturamento − custo das peças vendidas − despesas lançadas`. Uso pessoal não entra no faturamento.
+Não há conta, cookie nem rastreamento. Limpar os dados do site no navegador apaga tudo, então use **Ajustes → Exportar dados** de vez em quando. O arquivo de backup não tem senha e leva os nomes dos seus clientes: guarde em lugar seguro.
 
----
+## Rodando a sua cópia
 
-## 🔒 Privacidade: onde ficam os seus dados
-
-**No site público, os dados ficam no seu navegador.** Não há conta, cookie nem ferramenta de rastreamento. Produtos, vendas, clientes, fotos e ajustes ficam guardados no aparelho em que você digitou, e não aparecem nos outros. Ao abrir, o app procura um servidor no mesmo endereço do site; no site público não existe nenhum, então nada do que você lançou é enviado.
-
-**Quem monta o servidor de casa escolhe sincronizar.** Nesse caso, o app é aberto pelo endereço do próprio servidor, e os dados e as fotos são enviados para ele, para o celular e o computador verem a mesma coisa. Cada aparelho precisa de uma chave de acesso, digitada uma vez em **Ajustes**. A chave fica guardada no aparelho e não entra no backup. O tema de cores também não é sincronizado: cada aparelho pode ter o seu.
-
-Três cuidados:
-
-- **Faça backup.** Limpar os dados do site no navegador apaga tudo. Use **Ajustes → Exportar dados** de vez em quando.
-- **O arquivo de backup não tem senha.** Ele leva os nomes de clientes que você cadastrou: guarde num lugar seu.
-- **Importar um backup substitui** os dados atuais do aparelho pelos do arquivo. Com o servidor de casa, a troca vale também para ele e para os outros aparelhos.
-
----
-
-## 🚀 Rodando
-
-Para usar, basta [abrir o site](https://mocelinc.github.io/calcula-ai/).
-
-Para rodar a sua cópia, baixe o projeto e sirva a pasta com qualquer servidor simples. Com Python instalado:
+Baixe o projeto e sirva a pasta. Com Python instalado:
 
 ```bash
 python -m http.server 8080
 ```
 
-Depois abra `http://localhost:8080`.
+Depois, abra `http://localhost:8080`.
 
-O modo sem internet precisa de HTTPS ou de `localhost`. Num endereço HTTP comum, o app funciona, mas não fica guardado para abrir sem conexão.
+<details>
+<summary><b>Servidor de casa: celular e PC com os mesmos dados</b></summary>
 
-**Publicar no GitHub Pages:** `Settings` → `Pages` → Source **Deploy from a branch** → branch `main`, pasta `/(root)`.
+<br>
 
----
+É uma API pequena em FastAPI, que guarda tudo em um banco SQLite.
 
-## 🏠 Servidor de casa (opcional)
+- O app grava primeiro no aparelho. Se o servidor cair, você continua trabalhando, e o que faltou sobe depois.
+- Dois aparelhos podem editar ao mesmo tempo. Se mudarem coisas diferentes, as duas ficam; se mudarem o mesmo campo, vale quem sincronizou por último.
+- Há scripts para atualizar, fazer backup diário e copiar o backup para um PC.
 
-Serve para o celular e o computador enxergarem os mesmos dados. É uma API pequena em **FastAPI**, que guarda tudo num banco **SQLite**.
+O passo a passo está em [`servidor/LEIAME.md`](servidor/LEIAME.md). Ele descreve a instalação deste projeto, em Linux com Docker, e pode precisar de ajustes na sua.
 
-- O app continua gravando no aparelho primeiro. Se o servidor estiver fora do ar, você segue trabalhando, e o que faltou sobe quando ele voltar.
-- Se dois aparelhos mudarem coisas diferentes, as duas mudanças ficam. Se mudarem o mesmo campo, vale a de quem sincronizou por último.
-- Há scripts para atualizar o servidor, fazer o backup diário e copiar esse backup para um PC.
+</details>
 
-O passo a passo está em [`servidor/LEIAME.md`](servidor/LEIAME.md). Ele descreve a instalação usada neste projeto, em Linux com Docker, e pode precisar de ajustes na sua.
+<details>
+<summary><b>Como o código está organizado</b></summary>
 
-O site público não se conecta a esse servidor. Para levar os dados de um para o outro, exporte o backup em um e importe no outro.
+<br>
 
----
-
-## 🗂️ Estrutura
-
-As partes principais:
+HTML, CSS e JavaScript puros: sem build, sem framework e sem biblioteca externa.
 
 ```
-calcula-ai/
-├── index.html              Todas as telas e as janelas de cadastro
-├── manifest.json, sw.js    Instalação no aparelho e uso sem internet
-├── css/
-│   ├── themes.css          As 8 paletas, cada uma como um conjunto de variáveis
-│   ├── base.css            Corpo da página e escala de texto
-│   ├── layout.css          Barra lateral, marca, menu de temas e área de conteúdo
-│   ├── components.css      Cards, formulários e botões
-│   ├── calc.css            Tela da calculadora
-│   ├── lists.css           Grades das telas de lista e de ajustes
-│   ├── operacao.css        Tabelas, selos, estoque, janelas e painel
-│   ├── utils.css           Ajustes finos
-│   └── mobile.css          Tudo que muda no celular
-├── js/
-│   ├── main.js             Ponto de entrada
-│   ├── base/
-│   │   ├── contas.js       Números, margem e períodos
-│   │   ├── formato.js      Moeda, gramas e datas
-│   │   ├── sincronia.js    Junta o que dois aparelhos mudaram
-│   │   ├── storage.js      Dados do aparelho, backup e conversa com o servidor
-│   │   ├── theme.js        Lista de temas e troca de tema
-│   │   └── ui.js           Navegação e avisos
-│   └── modulos/
-│       ├── calculadora/    regras.js, entrada.js, materiais.js, resultado.js
-│       ├── filamentos/     regras.js, tela.js
-│       ├── impressoes/     regras.js, tela.js (vendas e impressões)
-│       ├── produtos/       tela.js
-│       ├── resultados/     regras.js, painel.js, despesas.js
-│       └── ajustes/        tela.js, impressoras.js
-├── servidor/               API, publicação e backup do servidor de casa
-├── pc/                     Cópia do backup do servidor para o computador
-├── testes/                 Testes das regras e da API
-└── docs/                   Mapa visual, arquivos da marca e a capa deste README
+index.html        todas as telas
+css/              temas, componentes e o que muda no celular
+js/base/          dados, sincronização, formatos e navegação
+js/modulos/       um assunto por pasta: regras.js faz as contas, os outros cuidam da tela
+servidor/         API, publicação e backup
+pc/               cópia do backup para o computador
+testes/           regras e API
 ```
 
-Cada módulo cuida de um assunto. Os arquivos `regras.js` têm as contas, e os outros cuidam da tela.
+Para mexer no código, comece pelo [`CLAUDE.md`](CLAUDE.md), que diz qual arquivo abrir para cada tarefa. Para o visual, veja [`docs/DESIGN.md`](docs/DESIGN.md).
 
-O site é HTML, CSS e JavaScript puros: sem build, sem framework, sem `node_modules` e sem biblioteca externa. Para mexer no código, comece pelo [`CLAUDE.md`](CLAUDE.md), que diz qual arquivo abrir para cada tarefa. Para mexer no visual, veja o [`docs/DESIGN.md`](docs/DESIGN.md).
+**Testes das regras:** com a pasta servida, abra `http://localhost:8080/testes/`.
+**Testes da API:** `python testes/test_api.py`, com `fastapi` e `uvicorn` instalados.
 
-### Testes
+</details>
 
-- **Regras** (custo, estoque, lucro e sincronização): com a pasta servida como acima, abra `http://localhost:8080/testes/`.
-- **API:** precisa de Python com `fastapi` e `uvicorn`.
+## Sobre o nome
 
-  ```bash
-  python testes/test_api.py
-  ```
-
-- **Site e API juntos**, com um banco descartável:
-
-  ```bash
-  python testes/servidor_local.py
-  ```
-
----
+O `.AI` não é enfeite: **o projeto inteiro foi construído em parceria com uma IA**, das regras de negócio à interface. As ideias, as decisões e a validação são humanas; o código nasceu de uma conversa.
 
 <div align="center">
-
-Feito para makers que querem parar de vender no prejuízo. 🖨️
-
+<br>
+Feito para quem quer parar de vender no prejuízo.
 </div>
