@@ -89,6 +89,7 @@ Mudar a ordem quebra a cascata.
 | Vendas | `view-vendas` | Tabela de impressões, com filtros e faixa de resumo |
 | Estoque | `view-filaments` | Um cartão por rolo, só de leitura, com barra de nível |
 | Despesas | `view-despesas` | Tabela de gastos, com filtro de período e de categoria |
+| Para confirmar | `view-calculos` | Peças fatiadas no PC, esperando resposta. Some do menu quando não há nenhuma |
 | Produtos | `view-produtos` | Tabela de produtos com preço, custo e margem |
 | Impressoras | `view-printers` | Um cartão por máquina, só de leitura; editar abre a janela |
 | Ajustes | `view-settings` | Grade de cards de configuração |

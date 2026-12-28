@@ -23,6 +23,9 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Custo, lucro e gramas de um registro de impressão | `js/modulos/impressoes/regras.js` |
 | Tela Vendas e impressões | `js/modulos/impressoes/tela.js` |
 | Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/modulos/produtos/tela.js` |
+| Peças fatiadas: somar mesas, sugerir rolo, preparar a conta | `js/modulos/calculos/regras.js` |
+| Tela Para confirmar (cadastrar, ligar a um produto ou descartar) | `js/modulos/calculos/tela.js` |
+| Quando perguntar de novo sobre uma peça fatiada | `servidor/api/calculos.py` |
 | Indicadores, comparação, resumo mensal, ranking | `js/modulos/resultados/regras.js` |
 | Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
 | Tela Despesas | `js/modulos/resultados/despesas.js` |
@@ -43,6 +46,7 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tudo que muda no celular | `css/mobile.css` |
 | API, publicação e backup do servidor de casa | `servidor/` (comece pelo `LEIAME.md`) |
 | Cópia do backup para o PC | `pc/copiar_backup.py` |
+| Programa do PC que calcula a peça salva no Bambu, e o instalador dele | `pc/enviar.py`, `pc/instalar_enviar.py` |
 | Testes das regras e da API | `testes/` |
 
 ## Regras da casa
@@ -62,7 +66,10 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 - **Grave só o item mexido.** `Storage.salvarItem(colecao, id, campos, antes)` e
   `Storage.removerItem(colecao, id)` partem do que está gravado agora. Regravar a lista
   inteira que a tela tem na memória apaga o que outra aba ou outro aparelho lançou.
-- **Mexeu em regra ou na API, rode os testes.** `python testes/test_api.py` para a API e
+- **Nada vira produto sozinho.** Peça fatiada é só um cálculo até a pessoa dizer que sim, e
+  descartar apaga de verdade. Preço de venda nunca muda sem ela.
+- **Mexeu em regra ou na API, rode os testes.** `python testes/test_api.py` para a API,
+  `python testes/test_enviar.py` para o programa do PC e
   `testes/index.html` no navegador para custo, saldo e sincronização. Para ver o app com um
   banco descartável, `python testes/servidor_local.py`.
 - **Banco muda só por migração** numerada em `servidor/migracoes/`, com ida e volta.

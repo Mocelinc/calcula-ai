@@ -156,6 +156,32 @@ const Storage = (() => {
   function colecaoDaChave(chave) { return COLECOES[chave]; }
 
   function getChave() { return _read(KEYS.CHAVE, "") || ""; }
+  /* Peças fatiadas que esperam resposta. Ficam só no servidor: sem ele, não há
+     o que mostrar, e o que for descartado não sobra em aparelho nenhum. */
+  const Fatiados = {
+    /** @returns {Promise<Array|null>} null quando não deu para perguntar ao servidor */
+    async listar() {
+      if (!getChave()) return null;
+      try {
+        const r = await _api("calculos");
+        return r.ok ? await r.json() : null;
+      } catch (err) { return null; }
+    },
+    ligar: (calculo, produtoId, escolha) => Fatiados._responder(`calculos/${calculo.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ versao: calculo.versao, produtoId, escolha }),
+    }),
+    descartar: (calculo) => Fatiados._responder(`calculos/${calculo.id}?versao=${calculo.versao}`, { method: "DELETE" }),
+    /** "ok" | "mudou" (fatiado de novo, ou já respondido em outro aparelho) | "falhou" */
+    async _responder(caminho, opcoes) {
+      try {
+        const r = await _api(caminho, opcoes);
+        return r.ok ? "ok" : r.status === 409 || r.status === 404 ? "mudou" : "falhou";
+      } catch (err) { return "falhou"; }
+    },
+  };
+
   function saveChave(chave) { return _write(KEYS.CHAVE, String(chave || "").trim()); }
 
   function _api(caminho, opcoes = {}, ms = 10000) {
@@ -652,5 +678,6 @@ const Storage = (() => {
     getChave,
     saveChave,
     fotos: Fotos,
+    calculos: Fatiados,
   };
 })();

@@ -24,7 +24,7 @@ alcança, e pede uma chave de acesso em tudo que lê ou grava dados.
 | `Caddyfile` | montado no container do site |
 | `calcula-api.service` | copiado para `/etc/systemd/system/` |
 | `backup.sh` | copiado para `/opt/backup.sh`, chamado todo dia às 3h |
-| (só no servidor) | `/etc/calcula-ai.env`, com a chave de acesso |
+| (só no servidor) | `/etc/calcula-ai.env`, com a chave de acesso e a de fatiamento |
 
 O banco fica em `/opt/calcula-ai/dados/calcula.db`, fora do clone.
 
@@ -59,6 +59,19 @@ Digite uma vez em cada aparelho, em **Ajustes → Servidor de casa**. Ela fica s
 no aparelho: não vai no backup `.json` nem na sincronização. Para trocar, edite o
 arquivo, rode `sudo systemctl restart calcula-api` e digite a nova nos aparelhos.
 
+## Peças salvas no Bambu Studio
+
+O `pc/enviar.py` olha a pasta dos projetos, fatia uma cópia de cada `FINAL - *.3mf`
+novo e manda tempo e gramas para `POST /api/integracoes/fatiamento`. O app mostra o
+custo em **Para confirmar** e pergunta o que fazer. O servidor nunca cria produto.
+
+- Ligar no PC (Windows): `python pc/instalar_enviar.py --help` explica o que ele faz.
+- A **chave de fatiamento** é outra, criada pelo `atualizar.sh`. Ela só entrega
+  peças: não lê nem muda os dados do app.
+- Cálculo descartado sai do banco. Ele só volta se o arquivo mudar.
+- Um produto já ligado só pergunta de novo se o tempo ou o peso mudar mais de 15%,
+  ou se mudar o material, o bico ou os arquivos da pasta.
+
 ## Instalação do zero
 
 ```sh
@@ -88,7 +101,7 @@ Para restaurar o banco: pare a API, troque o arquivo e ligue de novo.
 ```sh
 sudo systemctl stop calcula-api
 sudo tar xzf /opt/backups/servidor-AAAA-MM-DD.tar.gz -C / opt/calcula-ai/dados/calcula.db
-sudo python3 /opt/calcula-ai/site/servidor/migracoes/001_versao.py ida /opt/calcula-ai/dados/calcula.db
+for m in /opt/calcula-ai/site/servidor/migracoes/[0-9]*.py; do sudo python3 "$m" ida /opt/calcula-ai/dados/calcula.db; done
 sudo chown calcula:calcula /opt/calcula-ai/dados/calcula.db
 sudo systemctl start calcula-api
 ```
