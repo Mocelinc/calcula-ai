@@ -64,9 +64,7 @@ const Storage = (() => {
   };
 
   const DEFAULT_SETTINGS = {
-    // R$/kWh residencial da RGE Sul (distribuidora que atende Frederico
-    // Westphalen/RS), tarifa vigente a partir de 06/2026. Ajuste se sua
-    // conta de luz mostrar um valor diferente (impostos variam por conta).
+    // R$/kWh de partida. Cada um troca pelo da sua conta de luz.
     valorKwh: 0.945,
     valorHora: 0, // não confirmado — defina quanto vale a sua hora de trabalho
     prepMinutos: 0,
