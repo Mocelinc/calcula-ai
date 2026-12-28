@@ -358,8 +358,33 @@ UI.Painel = (() => {
 
   // --------------------------------------------------------------- Eventos
 
+  /** Baixa um dos arquivos, com os dados do período que está na tela. */
+  function exportar(qual) {
+    const registros = Storage.getRegistros(), despesas = Storage.getDespesas(), impressoras = Storage.getMachineProfiles();
+    const rolos = UI.Rolos.lista(), produtos = UI.Produtos.lista();
+    const texto = {
+      impressoes: () => Csv.impressoes(registros, produtos, rolos, de(), ate()),
+      produtos: () => Csv.produtos(Resultados.ranking(registros, produtos, rolos, de(), ate())),
+      despesas: () => Csv.despesas(despesas, impressoras, de(), ate()),
+      meses: () => Csv.meses(Resultados.resumoMensal(registros, despesas, rolos, de(), ate(), impressoras)),
+    }[qual]();
+    if (texto.trim().split("\n").length < 2) { UI.flash("Nada para exportar neste período."); return; }
+    const url = URL.createObjectURL(new Blob([texto], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `calcula-ai-${qual}${de() ? `-de-${de()}` : ""}${ate() ? `-ate-${ate()}` : ""}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // Os atalhos de período são ligados em load(), pelo UI.ligarPeriodo.
   function bind() {
-    // Os atalhos de período são ligados em load(), pelo UI.ligarPeriodo.
+    $("painelExportar").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-csv]");
+      if (b) exportar(b.dataset.csv);
+    });
   }
 
   function atualizar() { render(); }

@@ -435,6 +435,25 @@ teste("comprar: filamento que acabou some da lista se você parou de usar", () =
   igual(comprar([]), []);
 });
 
+// ----------------------------------------------------------------- CSV
+
+const linhasDoCsv = (t) => t.replace("\uFEFF", "").trim().split("\r\n");
+
+teste("csv: vendas com vírgula, data brasileira e os números do painel", () => {
+  const t = Csv.impressoes([{ ...DO_VASO, cliente: "Ana" }, { ...VENDA, tipo: "pessoal", data: "2026-10-02", produtoNome: "Teste" }], [PRODUTO], [{ ...ROLO, nome: "P01 Preto" }], ...NO_MES);
+  igual(t[0], "\uFEFF");
+  igual(linhasDoCsv(t).slice(1), ["02/10/2026;Uso pessoal;;Teste;2;P01 Preto;100;;16;;;;", "10/10/2026;Venda;Ana;Vaso;2;P01 Preto;100;2;16;40;24;40;Pago"]);
+});
+teste("csv: texto com ponto e vírgula, aspas ou cara de fórmula não quebra", () => {
+  const t = Csv.despesas([{ ...gasto("Ferramentas", 12.5), descricao: 'Bico 0,4; "duro"', fornecedor: "=1+1" }], [], "", "");
+  igual(linhasDoCsv(t)[1], `05/10/2026;"Bico 0,4; ""duro""";Ferramentas;'=1+1;1;12,5;12,5;Sim`);
+});
+teste("csv: sem tempo guardado, o lucro por hora sai vazio e não zero", () => {
+  igual(linhasDoCsv(Csv.produtos(porProduto([VENDA])))[1].split(";").slice(6), ["", "1", "0", ""]);
+  igual(linhasDoCsv(Csv.meses(Resultados.resumoMensal([VENDA], [gasto("Filamento", 100)], [ROLO])))[1], "10/2026;40;16;0;0;24;40;100;-60;100");
+  igual(linhasDoCsv(Csv.meses([])).length, 1);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);

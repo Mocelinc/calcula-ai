@@ -586,6 +586,19 @@
         </table>
       </div>
     </details>
+
+    <details class="painel-detalhe">
+      <summary>Exportar para planilha</summary>
+      <div class="card">
+        <p class="hint">Baixa os dados do período escolhido lá em cima, em CSV. Abre no Excel e no Google Planilhas.</p>
+        <div class="cabecalho-botoes painel-exportar" id="painelExportar">
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="impressoes">Vendas e impressões</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="produtos">Lucro por produto</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="despesas">Despesas</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="meses">Resumo mensal</button>
+        </div>
+      </div>
+    </details>
   </section>
 
   <!-- ---------------------------------------------------------------- -->
@@ -1231,6 +1244,7 @@
 <script src="js/modulos/filamentos/qr.js" defer></script>
 <script src="js/modulos/impressoes/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
+<script src="js/modulos/resultados/csv.js" defer></script>
 <script src="js/modulos/calculos/regras.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
 <script src="js/modulos/calculadora/materiais.js" defer></script>
