@@ -16,7 +16,8 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | --- | --- |
 | Fórmula de custo, preço, lote, formatação de moeda | `js/calculator.js` (puro, sem DOM) |
 | Estoque de rolo, lucro da venda, indicadores do painel | `js/negocio.js` (puro, sem DOM) |
-| Salvar, ler, exportar e importar dados (e as fotos, `Storage.fotos`) | `js/storage.js` |
+| Salvar, ler, exportar e importar dados (e as fotos, `Storage.fotos`), conversar com o servidor | `js/storage.js` |
+| Juntar o que dois aparelhos mudaram | `js/sincronia.js` (puro, sem DOM) |
 | Catálogo de temas e troca de tema | `js/theme.js` + `css/themes.css` |
 | Cache de elementos, navegação, `UI.recalc()`, ícones, atalhos de período | `js/ui/core.js` |
 | Tela Calculadora: tempo, markup, risco, quantidade, lote | `js/ui/calc.js` |
@@ -36,6 +37,9 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Visual das telas de lista e de ajustes | `css/lists.css` |
 | Tabelas, selos, barras de estoque, janelas e painel | `css/operacao.css` |
 | Tudo que muda no celular | `css/mobile.css` |
+| API, publicação e backup do servidor de casa | `servidor/` (comece pelo `LEIAME.md`) |
+| Cópia do backup para o PC | `pc/copiar_backup.py` |
+| Testes das regras e da API | `testes/` |
 
 ## Regras da casa
 
@@ -50,6 +54,13 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
   no CSS quebra sete dos oito temas.
 - **Regra de negócio não mora na interface.** Conta nova entra em `js/calculator.js`, que não
   toca no DOM e é o que um dia vira endpoint.
+- **Grave só o item mexido.** `Storage.salvarItem(colecao, id, campos, antes)` e
+  `Storage.removerItem(colecao, id)` partem do que está gravado agora. Regravar a lista
+  inteira que a tela tem na memória apaga o que outra aba ou outro aparelho lançou.
+- **Mexeu em regra ou na API, rode os testes.** `python testes/test_api.py` para a API e
+  `testes/index.html` no navegador para custo, saldo e sincronização. Para ver o app com um
+  banco descartável, `python testes/servidor_local.py`.
+- **Banco muda só por migração** numerada em `servidor/migracoes/`, com ida e volta.
 - **Texto em português do Brasil**, direto, sem jargão técnico na tela.
 - A marca está em `docs/marca/`, em SVG com `currentColor`, e o traço do `.AI` usa
   `var(--primary)`.

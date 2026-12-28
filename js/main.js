@@ -14,14 +14,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   UI.init();
   corDaBarraDoCelular();
   document.addEventListener("calculaai:themechange", corDaBarraDoCelular);
+  avisarSincronizacao();
 
-  // De minuto em minuto, confere se o outro aparelho mexeu em algo.
-  setInterval(async () => {
-    const r = await Storage.sincronizar();
-    if (r.trouxe.length) UI.recarregarDados();
-    if (typeof UI.Settings.mostrarSync === "function") UI.Settings.mostrarSync();
-  }, 60000);
+  // Toda conversa com o servidor termina neste evento, seja a de minuto em
+  // minuto, a de depois de salvar ou a do botão em Ajustes.
+  document.addEventListener("calculaai:sync", (e) => {
+    if (e.detail.trouxe.length) UI.recarregarDados(e.detail.trouxe);
+    UI.Settings.mostrarSync();
+    avisarSincronizacao();
+  });
+
+  // Outra aba deste navegador gravou algo.
+  window.addEventListener("storage", (e) => {
+    const colecao = Storage.colecaoDaChave(e.key);
+    if (colecao) UI.recarregarDados([colecao]);
+  });
+
+  setInterval(Storage.sincronizar, 60000);
 });
+
+/* Falha de sincronização não pode passar em silêncio: avisa uma vez, na
+   tela em que a pessoa estiver. Servidor fora de alcance é normal na rua,
+   então esse caso só aparece em Ajustes. */
+let ultimoAviso = "";
+function avisarSincronizacao() {
+  const { situacao } = Storage.estadoSync();
+  if (situacao === ultimoAviso) return;
+  ultimoAviso = situacao;
+  if (situacao === "sem-chave") UI.flash("Este aparelho não está sincronizando: confira a chave de acesso em Ajustes.");
+  if (situacao === "erro") UI.flash("Parte dos dados não foi sincronizada. Veja em Ajustes.");
+}
 
 /* A barra de status do celular acompanha o fundo do tema escolhido. */
 function corDaBarraDoCelular() {

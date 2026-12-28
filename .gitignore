@@ -8,5 +8,35 @@ desktop.ini
 .idea/
 *.swp
 
-# Backups locais gerados pelo próprio app (não versionar dados do usuário)
+# Senhas, chaves e configuração de cada máquina
+.env
+*.env
+*.pem
+*.key
+.claude/settings.local.json
+
+# Banco de dados e backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.tar.gz
 calcula-ai-backup-*.json
+
+# Arquivos de impressão e registros
+*.stl
+*.3mf
+*.gcode
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Dados pessoais e notas internas: o repositório é público
+dados-bambu/
+MAPA.md
+PROPOSTA.md

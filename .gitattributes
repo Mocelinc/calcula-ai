@@ -1,0 +1,2 @@
+# Arquivos que rodam no servidor Linux precisam de fim de linha LF.
+servidor/** text eol=lf

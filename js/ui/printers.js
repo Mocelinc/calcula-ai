@@ -80,15 +80,11 @@ UI.Printers = (() => {
       valorCompra: Math.max(0, parseFloat($("impValor").value) || 0),
       vidaUtilHoras: Math.max(0, parseFloat($("impVida").value) || 0),
     };
-    if (editando) Object.assign(editando, dados);
-    else perfis.push({ id: Storage.uid("machine"), ...dados });
-
-    Storage.saveMachineProfiles(perfis);
+    Storage.salvarItem("impressoras", editando ? editando.id : Storage.uid("machine"), dados, editando);
     $("dlgImpressora").close();
     UI.flash(editando ? "Impressora atualizada." : "Impressora cadastrada.");
     editando = null;
-    renderList();
-    renderSelect();
+    load();
     UI.recalc();
   }
 
@@ -100,12 +96,10 @@ UI.Printers = (() => {
       return;
     }
     if (!confirm(`Excluir "${profile.nome}"?`)) return;
-    perfis = perfis.filter((p) => p.id !== profile.id);
-    Storage.saveMachineProfiles(perfis);
+    Storage.removerItem("impressoras", profile.id);
     $("dlgImpressora").close();
     editando = null;
-    renderList();
-    renderSelect();
+    load();
     UI.recalc();
   }
 

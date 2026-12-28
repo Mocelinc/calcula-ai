@@ -172,10 +172,14 @@ const UI = (() => {
   function recalc() { UI.Result.recalcular(); }
 
   /**
-   * Relê tudo do zero. Usado quando a sincronização traz dados novos do
-   * servidor — o outro aparelho mexeu em algo enquanto este estava aberto.
+   * Relê tudo do zero. Usado quando outro aparelho ou outra aba mexeu em
+   * algo enquanto este estava aberto.
+   * @param {string[]} colecoes o que mudou
    */
-  function recarregarDados() {
+  function recarregarDados(colecoes = []) {
+    // Os campos de Ajustes vêm antes: o recálculo lá embaixo grava o que
+    // estiver neles, e valor velho na tela desfaria a mudança que chegou.
+    if (colecoes.includes("ajustes") || colecoes.includes("negocio")) UI.Settings.applySaved();
     UI.Printers.load();
     UI.Rolos.load();
     UI.Produtos.load();
