@@ -177,6 +177,46 @@ teste("sorteio: 300 rodadas com 3 aparelhos terminam iguais e sem perder item no
   }
 });
 
+// ------------------------------------------------- Peças que chegam fatiadas
+const FATIADO = { arquivos: [
+  { nome: "FINAL - corpo.3mf", mesas: [
+    { mesa: 1, segundos: 3600, gramas: 60, filamentos: [{ material: "PLA", cor: "#111111", gramas: 50 }, { material: "PLA", cor: "#FFFFFF", gramas: 10 }] },
+    { mesa: 2, segundos: 1800, gramas: 20, filamentos: [{ material: "PLA", cor: "#111111", gramas: 20 }] }] },
+  { nome: "FINAL - teste.3mf", mesas: [{ mesa: 1, segundos: 600, gramas: 5, filamentos: [{ material: "PETG", cor: null, gramas: 5 }] }] },
+] };
+
+teste("fatiado: soma as mesas e junta a mesma cor", () => {
+  const t = Calculos.somar(FATIADO);
+  igual([t.segundos, t.gramas, t.filamentos.map((f) => f.gramas)], [6000, 85, [70, 10, 5]]);
+});
+teste("fatiado: mesa repetida multiplica e mesa com zero não entra", () => {
+  const t = Calculos.somar(FATIADO, { "FINAL - corpo.3mf|2": 3, "FINAL - teste.3mf|1": 0 });
+  igual([t.segundos, t.filamentos.map((f) => f.gramas)], [9000, [110, 10]]);
+});
+teste("fatiado: campo vazio conta como zero, não como erro", () => {
+  igual(Calculos.somar(FATIADO, { "FINAL - corpo.3mf|1": "", "FINAL - corpo.3mf|2": -2, "FINAL - teste.3mf|1": "x" }).segundos, 0);
+});
+teste("fatiado: o custo é o mesmo da calculadora para o lote", () => {
+  const total = Calculos.somar(FATIADO, { "FINAL - corpo.3mf|2": 0, "FINAL - teste.3mf|1": 0 });
+  const base = { potenciaW: 55, valorCompraMaquina: 2600, vidaUtilHoras: 8000, valorKwh: 1, markupPct: 100, custoEmbalagem: 2 };
+  const r = Calculos.custo(total, 4, { "PLA|#111111": 100, "PLA|#FFFFFF": 200 }, base);
+  // Por peça: 12,5 g a 0,10 + 2,5 g a 0,20 + (0,055 + 0,325) / 4 + 2 de embalagem
+  perto(r.custoAjustado, 1.25 + 0.5 + 0.095 + 2); perto(r.pesoPorPecaG, 15); perto(r.tempoPorPecaH, 0.25);
+});
+teste("fatiado: sugere rolo do mesmo material e da cor mais parecida", () => {
+  const rolos = [{ id: "petg", material: "PETG", cor: "Preto", nome: "" }, { id: "b", material: "PLA", cor: "Branco", nome: "" },
+    { id: "velho", material: "PLA", cor: "Preto", nome: "", ativo: false }, { id: "p", material: "PLA", cor: "", nome: "PLA Preto fosco" }];
+  const de = (material, cor) => Calculos.sugerirRolo({ material, cor }, rolos);
+  igual([de("PLA", "#0A0A0A"), de("PLA", "#F0F0F0"), de("PETG", "#FF0000"), de("TPU", "#000000"), de("PLA", null)], ["p", "b", "petg", "", "b"]);
+});
+teste("fatiado: avisa quando a cor do rolo não é a do projeto", () => {
+  const preto = { cor: "Preto", nome: "P01" };
+  igual(["#111111", "#FFFFFF", null].map((cor) => Calculos.corCombina({ cor }, preto)), [true, false, true]);
+});
+teste("fatiado: nome da cor", () => {
+  igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);

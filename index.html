@@ -48,6 +48,9 @@
     <button type="button" class="nav-item" data-view="filaments">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z M10 9h4l2 2v2l-2 2h-4l-2-2v-2z"/></svg> Estoque
     </button>
+    <button type="button" class="nav-item nav-secundario" data-view="calculos" hidden>
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M9 8h6M9 12h3 M9 17l2 2 5-5"/></svg> Para confirmar <span class="nav-conta"></span>
+    </button>
     <button type="button" class="nav-item nav-secundario" data-view="despesas">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas
     </button>
@@ -65,7 +68,7 @@
 
     <!-- No celular os cadastros saem das abas e aparecem nesta tela -->
     <button type="button" class="nav-item nav-mais" data-view="mais">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h2v2H5z M11 11h2v2h-2z M17 11h2v2h-2z"/></svg> Mais
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h2v2H5z M11 11h2v2h-2z M17 11h2v2h-2z"/></svg> Mais <span class="nav-conta" id="contaMais" hidden></span>
     </button>
   </nav>
 
@@ -268,6 +271,17 @@
   <!-- ---------------------------------------------------------------- -->
   <!-- TELA: PRODUTOS                                                   -->
   <!-- ---------------------------------------------------------------- -->
+  <section class="view view-list" id="view-calculos" hidden>
+    <header class="view-header">
+      <div>
+        <h2>Para confirmar</h2>
+        <p class="hint">Peças que o computador calculou. Nada vira produto sem você dizer que sim.</p>
+      </div>
+    </header>
+    <div class="profile-list" id="listaCalculos"></div>
+    <p class="vazio" id="vazioCalculos" hidden>Nenhum cálculo esperando. Quando você salvar uma peça no Bambu Studio, ela aparece aqui.</p>
+  </section>
+
   <section class="view view-list" id="view-produtos" hidden>
     <header class="view-header">
       <div>
@@ -361,6 +375,7 @@
       </div>
     </header>
     <div class="menu-grande">
+      <button type="button" class="menu-item nav-item" data-view="calculos" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M9 8h6M9 12h3 M9 17l2 2 5-5"/></svg> Para confirmar <span class="nav-conta"></span></button>
       <button type="button" class="menu-item nav-item" data-view="despesas"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas</button>
       <button type="button" class="menu-item nav-item" data-view="produtos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos</button>
       <button type="button" class="menu-item nav-item" data-view="printers"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras</button>
@@ -613,6 +628,60 @@
 
 <!-- ======================= JANELAS DE CADASTRO ======================= -->
 
+<dialog class="dlg" id="dlgCalculo" aria-labelledby="tituloCalculo">
+  <form class="dlg-form" id="formCalculo">
+    <h3 id="tituloCalculo">Cálculo</h3>
+    <p class="calc-mudanca" id="calcMudanca" hidden></p>
+
+    <div class="calc-resultado">
+      <div><span>Custo</span><strong id="calcCusto">—</strong></div>
+      <div><span>Preço sugerido</span><strong id="calcPreco">—</strong></div>
+      <div><span>Tempo</span><strong id="calcTempo">—</strong></div>
+      <div><span>Filamento</span><strong id="calcPeso">—</strong></div>
+    </div>
+    <p class="hint" id="calcDica"></p>
+    <p class="hint calc-problema" id="calcAvisos" hidden></p>
+
+    <div id="calcMesas">
+      <span class="label-como">Quantas vezes cada mesa é impressa</span>
+      <p class="hint">Coloque 0 no que é teste ou outra versão da mesma peça.</p>
+      <table class="tabela calc-mesas"><tbody id="corpoCalcMesas"></tbody></table>
+    </div>
+
+    <div class="field">
+      <label for="calcUnidades">Quantas unidades saem no total</label>
+      <input type="number" id="calcUnidades" class="input-curto" min="1" step="1" value="1" inputmode="numeric" />
+    </div>
+
+    <div>
+      <span class="label-como">Rolo usado em cada cor</span>
+      <div id="calcFilamentos"></div>
+    </div>
+
+    <div class="calc-decisao">
+      <div class="field">
+        <label for="calcNome">Cadastrar com o nome</label>
+        <div class="calc-linha">
+          <input type="text" id="calcNome" maxlength="200" autocomplete="off" />
+          <button type="button" class="btn btn-primary" id="btnCalcCadastrar">Cadastrar como produto</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="calcProduto">Ou usar um produto que já existe</label>
+        <div class="calc-linha">
+          <select id="calcProduto"></select>
+          <button type="button" class="btn btn-secondary" id="btnCalcLigar">Ligar a este produto</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost dlg-excluir" id="btnCalcDescartar">Foi só um cálculo</button>
+      <button type="button" class="btn btn-ghost" data-fechar>Decidir depois</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="dlg" id="dlgProduto">
   <form class="dlg-form" id="formProduto">
     <h3 id="tituloProduto">Novo produto</h3>
@@ -708,7 +777,7 @@
       </div>
       <div class="field">
         <label for="vendaCliente">Cliente</label>
-        <input type="text" id="vendaCliente" placeholder="ex: Marinês" />
+        <input type="text" id="vendaCliente" placeholder="ex: Ana" />
       </div>
     </div>
 
@@ -782,7 +851,7 @@
 
     <div class="field">
       <label for="despDescricao">Descrição</label>
-      <input type="text" id="despDescricao" required placeholder="ex: PLA Voolt3D Preto" />
+      <input type="text" id="despDescricao" required placeholder="ex: PLA Preto 1 kg" />
     </div>
 
     <div class="field-row three-col">
@@ -932,12 +1001,14 @@
 <script src="js/modulos/filamentos/regras.js" defer></script>
 <script src="js/modulos/impressoes/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
+<script src="js/modulos/calculos/regras.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
 <script src="js/modulos/calculadora/materiais.js" defer></script>
 <script src="js/modulos/calculadora/resultado.js" defer></script>
 <script src="js/modulos/filamentos/tela.js" defer></script>
 <script src="js/modulos/impressoes/tela.js" defer></script>
 <script src="js/modulos/produtos/tela.js" defer></script>
+<script src="js/modulos/calculos/tela.js" defer></script>
 <script src="js/modulos/resultados/painel.js" defer></script>
 <script src="js/modulos/resultados/despesas.js" defer></script>
 <script src="js/modulos/ajustes/tela.js" defer></script>

@@ -67,6 +67,11 @@ PY
         (umask 077; printf 'CALCULA_CHAVE=%s\n' "$chave" > "$CONFIG")
         echo "Chave de acesso criada. Para ver: sudo cat $CONFIG"
     fi
+    # Chave separada para o PC mandar as pecas fatiadas: so abre essa entrada.
+    if ! grep -q '^CALCULA_CHAVE_FATIAMENTO=.' "$CONFIG"; then
+        printf '\nCALCULA_CHAVE_FATIAMENTO=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')" >> "$CONFIG"
+        echo "Chave de fatiamento criada."
+    fi
 
     systemctl stop calcula-api
     for m in "$SITE"/servidor/migracoes/[0-9]*.py; do

@@ -7,7 +7,7 @@
    a versao guardada mesmo depois de voce publicar mudancas.
    ========================================================================= */
 
-const VERSAO = "calcula-ai-v5";
+const VERSAO = "calcula-ai-v6";
 
 const ARQUIVOS = [
   "./",
@@ -33,12 +33,14 @@ const ARQUIVOS = [
   "./js/modulos/filamentos/regras.js",
   "./js/modulos/impressoes/regras.js",
   "./js/modulos/resultados/regras.js",
+  "./js/modulos/calculos/regras.js",
   "./js/modulos/calculadora/entrada.js",
   "./js/modulos/calculadora/materiais.js",
   "./js/modulos/calculadora/resultado.js",
   "./js/modulos/filamentos/tela.js",
   "./js/modulos/impressoes/tela.js",
   "./js/modulos/produtos/tela.js",
+  "./js/modulos/calculos/tela.js",
   "./js/modulos/resultados/painel.js",
   "./js/modulos/resultados/despesas.js",
   "./js/modulos/ajustes/tela.js",

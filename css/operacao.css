@@ -433,3 +433,46 @@ button.miniatura:hover { border-color: var(--primary); }
 @media (max-width: 1100px) {
   .painel-principal { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------------- */
+/* Para confirmar: peças que chegaram fatiadas do computador               */
+/* ---------------------------------------------------------------------- */
+.nav-conta {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: center;
+}
+.calc-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.calc-problema { color: var(--warning); }
+.calc-mudanca {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--raio-sm);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.calc-resultado { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.calc-resultado div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.calc-resultado span { font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
+.calc-resultado strong { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.calc-mesas { margin-top: 8px; }
+.calc-mesas input { width: 72px; text-align: right; }
+.calc-filamento { display: grid; grid-template-columns: 18px 96px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 8px; }
+.calc-cor { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
+.calc-confira { grid-column: 3; font-size: var(--fs-xs); color: var(--warning); }
+.calc-gramas { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.calc-decisao { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.calc-linha { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 8px; }
+@media (max-width: 760px) {
+  .calc-resultado { grid-template-columns: 1fr 1fr; }
+  .calc-linha { grid-template-columns: 1fr; }
+  .calc-filamento select, .calc-mesas input { min-height: 42px; font-size: 16px; }
+  .nav-mais { position: relative; }
+  .nav-mais .nav-conta { position: absolute; top: 3px; right: calc(50% - 24px); font-size: 10px; min-width: 16px; padding: 0 4px; }
+}

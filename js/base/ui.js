@@ -10,6 +10,7 @@
      UI.Rolos         filamentos/tela.js         tela Estoque
      UI.Vendas        impressoes/tela.js         tela Vendas e impressões
      UI.Produtos      produtos/tela.js           tela Produtos
+     UI.Calculos      calculos/tela.js           tela Para confirmar
      UI.Painel        resultados/painel.js       tela Painel
      UI.Despesas      resultados/despesas.js     tela Despesas
      UI.Settings      ajustes/tela.js            tela Ajustes e backup
@@ -122,6 +123,7 @@ const UI = (() => {
     vendas: () => UI.Vendas.atualizar(),
     despesas: () => UI.Despesas.atualizar(),
     produtos: () => UI.Produtos.atualizar(),
+    calculos: () => UI.Calculos.atualizar(),
     filaments: () => UI.Rolos.atualizar(),
   };
 
@@ -227,6 +229,7 @@ const UI = (() => {
 
     UI.Settings.mostrarSync();
     recalc();
+    UI.Calculos.bind();   // por último: pode abrir uma janela, e ela precisa de tudo pronto
   }
 
   return { el, $, numVal, escapeHtml, showView, flash, icone,

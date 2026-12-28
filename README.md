@@ -63,7 +63,7 @@ Faturamento, despesas e resultado, comparados com o período anterior. No topo, 
 </tr>
 </table>
 
-**E também:** cadastro de produtos com foto e custo médio, orçamento pronto para mandar ao cliente, backup em um arquivo só, instalação no celular e uso sem internet.
+**E também:** custo calculado sozinho quando você salva a peça no Bambu Studio (com o servidor de casa), cadastro de produtos com foto e custo médio, orçamento pronto para mandar ao cliente, backup em um arquivo só, instalação no celular e uso sem internet.
 
 ### Oito temas
 
@@ -143,14 +143,14 @@ css/              temas, componentes e o que muda no celular
 js/base/          dados, sincronização, formatos e navegação
 js/modulos/       um assunto por pasta: regras.js faz as contas, os outros cuidam da tela
 servidor/         API, publicação e backup
-pc/               cópia do backup para o computador
+pc/               cópia do backup e cálculo das peças salvas no Bambu Studio
 testes/           regras e API
 ```
 
 Para mexer no código, comece pelo [`CLAUDE.md`](CLAUDE.md), que diz qual arquivo abrir para cada tarefa. Para o visual, veja [`docs/DESIGN.md`](docs/DESIGN.md).
 
 **Testes das regras:** com a pasta servida, abra `http://localhost:8080/testes/`.
-**Testes da API:** `python testes/test_api.py`, com `fastapi` e `uvicorn` instalados.
+**Testes da API e do programa do PC:** `python testes/test_api.py` e `python testes/test_enviar.py`, com `fastapi` e `uvicorn` instalados.
 
 </details>
 

@@ -4,6 +4,7 @@ Testes da API e da migracao, com banco temporario.
   python testes/test_api.py
 """
 import concurrent.futures
+import hashlib
 import json
 import os
 import pathlib
@@ -19,8 +20,9 @@ import urllib.error
 import urllib.request
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-MIGRACAO = RAIZ / "servidor" / "migracoes" / "001_versao.py"
+MIGRACOES = RAIZ / "servidor" / "migracoes"
 CHAVE = "chave-de-teste"
+CHAVE_FATIAMENTO = "chave-de-fatiamento"
 
 
 def porta_livre():
@@ -31,7 +33,8 @@ def porta_livre():
 
 def subir(banco, chave=CHAVE):
     porta = porta_livre()
-    ambiente = dict(os.environ, CALCULA_BANCO=str(banco), CALCULA_CHAVE=chave)
+    ambiente = dict(os.environ, CALCULA_BANCO=str(banco), CALCULA_CHAVE=chave,
+                    CALCULA_CHAVE_FATIAMENTO=CHAVE_FATIAMENTO if chave else "")
     p = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--port", str(porta), "--log-level", "error"],
                          cwd=RAIZ / "servidor" / "api", env=ambiente,
                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -171,9 +174,165 @@ class Fotos(Base):
         self.assertEqual(self.pedir("GET", "foto/f1")[0], 404)
 
 
+class Calculos(Base):
+    def mandar(self, pasta="Vaso", arquivo="FINAL - a.3mf", segundos=3600, gramas=50, material="PLA", **outros):
+        corpo = {"formato": 1, "produto": pasta, "arquivo": arquivo, "situacao": "ok", "anterior": None, "bico": 0.4,
+                 "mesas": [{"mesa": 1, "segundos": segundos, "gramas": gramas, "pecas": ["Vaso"],
+                            "filamentos": [{"posicao": 1, "material": material, "cor": "#112233", "gramas": gramas}]}],
+                 "avisos": [], "erros": [], **outros}
+        if corpo["situacao"] != "ok":
+            corpo["mesas"] = []
+        corpo.setdefault("assinatura", json.dumps([corpo["situacao"], corpo["bico"], corpo["mesas"], corpo["erros"]])[:200])
+        corpo["assinatura"] = hashlib.sha256(corpo["assinatura"].encode()).hexdigest()
+        return self.pedir("POST", "integracoes/fatiamento", corpo, CHAVE_FATIAMENTO)
+
+    def lista(self):
+        return self.pedir("GET", "calculos")[1]
+
+    def ligar(self, produto="prod_1", existe=True):
+        x = self.lista()[0]
+        if existe:
+            versao = self.pedir("GET", "estado")[1].get("produtos", {}).get("versao", 0)
+            self.gravar("produtos", [{"id": produto, "precoPadrao": 50}], versao)
+        s, _ = self.pedir("PUT", f"calculos/{x['id']}", {"versao": x["versao"], "produtoId": produto, "escolha": {"unidades": 2}})
+        self.assertEqual(s, 200)
+        return x["id"]
+
+    def resumo(self, r):
+        return r[0], r[1].get("resultado"), r[1].get("perguntar")
+
+    def test_cada_chave_so_abre_o_seu_lado(self):
+        corpo = {"formato": 1}
+        for chave in (None, "", CHAVE):
+            self.assertEqual(self.pedir("POST", "integracoes/fatiamento", corpo, chave)[0], 401)
+        for metodo, caminho in (("GET", "estado"), ("GET", "calculos"), ("PUT", "colecao/rolos"), ("PUT", "calculos/x"),
+                                ("DELETE", "calculos/x?versao=1"), ("GET", "foto/a")):
+            self.assertEqual(self.pedir(metodo, caminho, b"{}" if metodo == "PUT" else None, CHAVE_FATIAMENTO)[0], 401)
+
+    def test_chega_pergunta_uma_vez_e_nunca_mexe_em_produto(self):
+        self.gravar("produtos", [{"id": "p", "nome": "Vaso"}], 0)
+        antes = self.pedir("GET", "estado")[1]
+        self.assertEqual(self.resumo(self.mandar()), (200, "criado", True))
+        self.assertEqual(self.resumo(self.mandar()), (200, "sem_mudanca", False))
+        self.assertEqual(self.pedir("GET", "estado")[1], antes)
+        x, = self.lista()
+        self.assertEqual((x["nome"], x["produtoId"], x["arquivos"][0]["mesas"][0]["gramas"]), ("Vaso", None, 50))
+
+    def test_descartado_some_e_so_volta_se_a_peca_mudar(self):
+        self.mandar()
+        x, = self.lista()
+        self.assertEqual(self.pedir("DELETE", f"calculos/{x['id']}?versao={x['versao']}")[0], 200)
+        self.assertEqual(self.lista(), [])
+        c = sqlite3.connect(self.banco)
+        self.assertEqual(c.execute("select count(*) from calculos").fetchone(), (0,))
+        c.close()
+        igual = {"produto": "Vaso", "arquivo": "FINAL - a.3mf", "pasta_existe": False, "igual": True}
+        self.assertEqual(self.resumo(self.mandar("Vaso novo", anterior=igual)), (200, "sem_mudanca", False))
+        self.assertEqual(self.resumo(self.mandar(segundos=3700)), (200, "criado", True))
+
+    def test_mudanca_pequena_atualiza_calada_e_a_grande_pergunta(self):
+        self.mandar()
+        self.assertEqual(self.resumo(self.mandar(segundos=3900)), (200, "atualizado", False))
+        self.assertEqual(self.lista()[0]["arquivos"][0]["mesas"][0]["segundos"], 3900)
+        self.assertEqual(self.resumo(self.mandar(segundos=4400)), (200, "atualizado", True))
+        self.assertEqual(self.resumo(self.mandar(segundos=4400, material="PETG")), (200, "atualizado", True))
+        self.assertEqual(self.resumo(self.mandar(segundos=4400, material="PETG", bico=0.2)), (200, "atualizado", True))
+        self.assertEqual(self.resumo(self.mandar(arquivo="FINAL - b.3mf")), (200, "atualizado", True))
+        self.assertEqual(len(self.lista()), 1)
+
+    def test_dez_mudancas_de_5_por_cento_nao_passam_caladas(self):
+        self.mandar(segundos=1000)
+        self.ligar()
+        t, perguntas = 1000, 0
+        for _ in range(10):
+            t = round(t * 1.05)
+            perguntas += self.mandar(segundos=t)[1]["perguntar"]
+        self.assertEqual(perguntas, 3)
+
+    def test_produto_ligado_so_volta_com_mudanca_grande_e_traz_o_antes(self):
+        self.mandar()
+        codigo = self.ligar()
+        self.assertEqual(self.lista(), [])
+        self.assertEqual(self.resumo(self.mandar(segundos=3700)), (200, "atualizado", False))
+        self.assertEqual(self.lista(), [])
+        self.assertEqual(self.resumo(self.mandar(segundos=9000)), (200, "atualizado", True))
+        x, = self.lista()
+        self.assertEqual((x["id"], x["produtoId"], x["respondido"]["totais"]["segundos"], x["respondido"]["escolha"]),
+                         (codigo, "prod_1", 3600, {"unidades": 2}))
+
+    def test_produto_excluido_no_app_volta_como_calculo_novo(self):
+        self.mandar()
+        self.ligar(existe=False)
+        self.assertEqual(self.resumo(self.mandar(segundos=3700)), (200, "atualizado", True))
+        self.assertEqual(self.lista()[0]["produtoId"], None)
+
+    def test_resposta_dada_com_a_tela_velha_nao_vale(self):
+        self.mandar()
+        x, = self.lista()
+        self.mandar(segundos=9000)
+        self.assertEqual(self.pedir("DELETE", f"calculos/{x['id']}?versao={x['versao']}")[0], 409)
+        corpo = {"versao": x["versao"], "produtoId": "p", "escolha": {}}
+        self.assertEqual(self.pedir("PUT", f"calculos/{x['id']}", corpo)[0], 409)
+        self.ligar()
+        self.assertEqual(self.pedir("PUT", f"calculos/{x['id']}", corpo)[0], 404)
+        for ruim in ({}, [], {"versao": 1, "produtoId": '"><b>', "escolha": {}}, {"versao": 1, "produtoId": "p"}):
+            self.assertEqual(self.pedir("PUT", f"calculos/{x['id']}", ruim)[0], 422, ruim)
+
+    def test_erro_guarda_os_numeros_e_retirado_tira(self):
+        self.mandar()
+        self.assertEqual(self.resumo(self.mandar(situacao="erro", erros=["fora da mesa"])), (200, "atualizado", False))
+        a = self.lista()[0]["arquivos"][0]
+        self.assertEqual((a["problema"], a["mesas"][0]["gramas"]), ("fora da mesa", 50))
+        self.mandar(arquivo="FINAL - b.3mf")
+        self.assertEqual(self.resumo(self.mandar(arquivo="FINAL - b.3mf", situacao="retirado")), (200, "atualizado", False))
+        self.assertEqual(len(self.lista()[0]["arquivos"]), 1)
+        self.mandar(situacao="retirado")
+        self.assertEqual(self.lista(), [])
+        self.assertEqual(self.resumo(self.mandar(situacao="retirado")), (200, "sem_mudanca", False))
+
+    def test_pasta_e_arquivo_que_mudam_de_nome_continuam_os_mesmos(self):
+        for a in "ab":
+            self.mandar(arquivo=f"FINAL - {a}.3mf")
+        codigo = self.ligar()
+        for a in "ab":
+            ant = {"produto": "Vaso", "arquivo": f"FINAL - {a}.3mf", "pasta_existe": False, "igual": True}
+            self.assertEqual(self.resumo(self.mandar("Vaso azul", f"FINAL - {a}.3mf", anterior=ant)), (200, "atualizado", False))
+        ant = {"produto": "Vaso azul", "arquivo": "FINAL - a.3mf", "pasta_existe": True, "igual": True}
+        self.assertEqual(self.resumo(self.mandar("Vaso azul", "FINAL - z.3mf", anterior=ant)), (200, "atualizado", False))
+        self.assertEqual(self.mandar("VASO AZUL", "FINAL - b.3mf", segundos=9000)[1]["calculo"], codigo)
+        x, = self.lista()
+        self.assertEqual((x["id"], [a["nome"] for a in x["arquivos"]]), (codigo, ["FINAL - b.3mf", "FINAL - z.3mf"]))
+
+    def test_arquivo_que_foi_para_outra_pasta_sai_da_primeira(self):
+        self.mandar(arquivo="FINAL - a.3mf"); self.mandar(arquivo="FINAL - b.3mf")
+        ant = {"produto": "Vaso", "arquivo": "FINAL - b.3mf", "pasta_existe": True, "igual": True}
+        self.assertEqual(self.resumo(self.mandar("Outra", "FINAL - b.3mf", anterior=ant)), (200, "criado", True))
+        self.assertEqual({x["nome"]: [a["nome"] for a in x["arquivos"]] for x in self.lista()},
+                         {"Vaso": ["FINAL - a.3mf"], "Outra": ["FINAL - b.3mf"]})
+
+    def test_arquivo_solto_pergunta_sempre_e_mostra_o_nome_limpo(self):
+        self.assertEqual(self.resumo(self.mandar("avulso:Dragao", "Dragao.3mf")), (200, "criado", True))
+        self.assertEqual(self.lista()[0]["nome"], "Dragao")
+        self.ligar()
+        self.assertEqual(self.resumo(self.mandar("avulso:Dragao", "Dragao.3mf")), (200, "atualizado", True))
+        self.assertEqual(self.lista()[0]["produtoId"], "prod_1")
+
+    def test_recusa_envio_estranho(self):
+        mesa = {"mesa": 1, "segundos": 10, "gramas": 1, "pecas": [], "filamentos": [{"gramas": 1}]}
+        for ruim in ({"formato": 2}, {"produto": " "}, {"arquivo": 3}, {"situacao": "feito"}, {"mesas": []}, {"mesas": None},
+                     {"mesas": [{**mesa, "segundos": -1}]}, {"mesas": [{**mesa, "gramas": "9"}]},
+                     {"mesas": [{**mesa, "segundos": True}]}, {"mesas": [{**mesa, "filamentos": []}]}, {"mesas": [1]},
+                     {"mesas": [mesa] * 201}, {"anterior": {"produto": "x"}}, {"anterior": "x"}, {"erros": None}):
+            self.assertEqual(self.mandar(**ruim)[0] if "produto" not in ruim and "arquivo" not in ruim
+                             else self.pedir("POST", "integracoes/fatiamento", ruim, CHAVE_FATIAMENTO)[0], 422, ruim)
+        self.assertEqual(self.pedir("POST", "integracoes/fatiamento", b"[1]", CHAVE_FATIAMENTO)[0], 422)
+        self.assertEqual(self.pedir("POST", "integracoes/fatiamento", b"{", CHAVE_FATIAMENTO)[0], 400)
+        self.assertEqual(self.lista(), [])
+
+
 class Migracao(unittest.TestCase):
-    def rodar(self, sentido):
-        return subprocess.run([sys.executable, str(MIGRACAO), sentido, str(self.banco)],
+    def rodar(self, sentido, qual="001_versao.py"):
+        return subprocess.run([sys.executable, str(MIGRACOES / qual), sentido, str(self.banco)],
                               capture_output=True, text=True, check=True).stdout.strip()
 
     def conteudo(self):
@@ -208,10 +367,16 @@ class Migracao(unittest.TestCase):
             subir(self.banco)                      # sem migrar, a API nova se recusa a subir
         self.assertIn("ida ok", self.rodar("ida"))
         self.assertEqual(self.rodar("ida"), "nada a fazer")
+        with self.assertRaisesRegex(RuntimeError, "002_calculos"):
+            subir(self.banco)
+        self.assertEqual(self.rodar("ida", "002_calculos.py"), "ida ok")
+        self.assertEqual(self.rodar("ida", "002_calculos.py"), "nada a fazer")
         self.assertEqual(self.conteudo()[0], dados)
         p, _ = subir(self.banco)
         descer(p)
         self.assertEqual(self.conteudo()[0], dados)
+        self.assertEqual(self.rodar("volta", "002_calculos.py"), "volta ok")
+        self.assertEqual(self.rodar("volta", "002_calculos.py"), "nada a fazer")
         self.assertIn("volta ok", self.rodar("volta"))
         self.assertEqual(self.conteudo(), (dados, colunas))
 

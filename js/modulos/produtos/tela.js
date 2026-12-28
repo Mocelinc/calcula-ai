@@ -6,7 +6,7 @@
    Cada produto pode ter uma foto: o navegador reduz para 600 px e WebP
    antes de guardar (Storage.fotos), e o produto leva só o fotoId.
    Público: UI.Produtos.{ load, bind, lista, produto, opcoesHtml, salvarDaCalculadora,
-                          definirPreco, atualizar, custoMedio, miniaturaHtml, hidratarFotos }
+                          salvarDoCalculo, definirPreco, atualizar, custoMedio, miniaturaHtml, hidratarFotos }
    ========================================================================= */
 
 UI.Produtos = (() => {
@@ -264,6 +264,18 @@ UI.Produtos = (() => {
     return produto(id);
   }
 
+  /**
+   * Números que vieram de uma peça fatiada. Produto que já existe mantém nome,
+   * preço e observação: só tempo, peso e custo mudam.
+   */
+  function salvarDoCalculo(id, nome, numeros) {
+    Storage.salvarItem("produtos", id, produto(id)
+      ? numeros
+      : { nome, categoria: "venda", precoPadrao: 0, ativo: true, obs: "", ...numeros });
+    load();
+    UI.Vendas.atualizarListas();
+  }
+
   /** Usado quando o preço é definido na venda e você manda guardar. */
   function definirPreco(id, preco) {
     if (!produto(id)) return;
@@ -337,6 +349,6 @@ UI.Produtos = (() => {
 
   function atualizar() { render(); }
 
-  return { load, bind, lista, produto, opcoesHtml, salvarDaCalculadora, definirPreco, atualizar, custoMedio,
+  return { load, bind, lista, produto, opcoesHtml, salvarDaCalculadora, salvarDoCalculo, definirPreco, atualizar, custoMedio,
            miniaturaHtml, hidratarFotos };
 })();
