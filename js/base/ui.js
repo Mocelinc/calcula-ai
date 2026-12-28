@@ -8,6 +8,8 @@
      UI.MaterialRows  calculadora/materiais.js   filamentos usados na peça
      UI.Result        calculadora/resultado.js   recálculo, detalhe e orçamento
      UI.Rolos         filamentos/tela.js         tela Estoque
+     UI.Ficha         filamentos/ficha.js        janela do rolo: extrato, balança, compra, etiqueta
+     UI.Imprimi       impressoes/imprimi.js      botão "Imprimi" do produto
      UI.Vendas        impressoes/tela.js         tela Vendas e impressões
      UI.Produtos      produtos/tela.js           tela Produtos
      UI.Calculos      calculos/tela.js           tela Para confirmar
@@ -140,12 +142,23 @@ const UI = (() => {
 
   // --------------------------------------------------------------- Avisos
 
-  /** Aviso curto no canto da tela; aparece em qualquer tela. */
-  function flash(msg) {
+  /**
+   * Aviso curto no canto da tela; aparece em qualquer tela.
+   * @param {string} [rotulo] texto de um botão, como "Desfazer"
+   * @param {function} [acao] o que o botão faz
+   */
+  function flash(msg, rotulo, acao) {
     el.copyFeedback.textContent = msg;
+    if (rotulo) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = rotulo;
+      b.addEventListener("click", () => { el.copyFeedback.classList.remove("is-visivel"); acao(); }, { once: true });
+      el.copyFeedback.append(" ", b);
+    }
     el.copyFeedback.classList.add("is-visivel");
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { el.copyFeedback.classList.remove("is-visivel"); }, 3500);
+    flashTimer = setTimeout(() => { el.copyFeedback.classList.remove("is-visivel"); }, rotulo ? 9000 : 3500);
   }
 
   /**
@@ -155,6 +168,7 @@ const UI = (() => {
   const ICONES = {
     editar: "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
     excluir: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
+    desfazer: "M9 5L4 10l5 5 M4 10h10a6 6 0 0 1 0 12h-3",
     fechar: "M6 6l12 12 M18 6L6 18",
     foto: "M3 6h5l2-3h4l2 3h5v14H3z M12 9l4 4-4 4-4-4z",
   };
@@ -220,6 +234,7 @@ const UI = (() => {
     UI.Rolos.bind();
     UI.Produtos.bind();
     UI.Vendas.bind();
+    UI.Imprimi.bind();
     UI.Despesas.bind();
     UI.Painel.bind();
     UI.MaterialRows.bind();
@@ -229,7 +244,9 @@ const UI = (() => {
 
     UI.Settings.mostrarSync();
     recalc();
-    UI.Calculos.bind();   // por último: pode abrir uma janela, e ela precisa de tudo pronto
+    // Por último: podem abrir uma janela, e ela precisa de tudo pronto.
+    UI.Ficha.bind();
+    UI.Calculos.bind();
   }
 
   return { el, $, numVal, escapeHtml, showView, flash, icone,

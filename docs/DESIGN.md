@@ -87,7 +87,7 @@ Mudar a ordem quebra a cascata.
 | Painel | `view-painel` | Fechamento do período: faturamento, despesas, resultado |
 | Calculadora | `view-calc` | Duas colunas: entradas à esquerda, resultado à direita |
 | Vendas | `view-vendas` | Tabela de impressões, com filtros e faixa de resumo |
-| Estoque | `view-filaments` | Um cartão por rolo, só de leitura, com barra de nível |
+| Estoque | `view-filaments` | Um cartão por rolo, só de leitura, com barra de nível. Abrir mostra o extrato |
 | Despesas | `view-despesas` | Tabela de gastos, com filtro de período e de categoria |
 | Para confirmar | `view-calculos` | Peças fatiadas no PC, esperando resposta. Some do menu quando não há nenhuma |
 | Produtos | `view-produtos` | Tabela de produtos com preço, custo e margem |
@@ -109,14 +109,15 @@ Antes de criar qualquer coisa, procure aqui — provavelmente já tem.
 **Ações** · `.btn` com as variações `.btn-primary` `.btn-secondary`
 `.btn-ghost` `.btn-danger` `.btn-icon` `.btn-sm` `.btn-block` · `.chip` e
 `.chip-row` (`.chip-outro` para o "Outro…") · `.toast` (aviso curto, via
-`UI.flash()`, aparece em qualquer tela)
+`UI.flash()`, aparece em qualquer tela e aceita um botão, como "Desfazer")
 
 **Campos** · `.input-unidade` (campo com a unidade dentro: g, R$/kg, %, h,
 min) · `.check` (caixa de marcar) · `.stepper` (quantidade)
 
 **Ícones** · SVG de traço reto, nunca emoji. No menu, `.nav-icon` inline no
 `index.html`; em tabelas e botões, `UI.icone("editar" | "excluir" | "fechar" |
-"foto")`, que devolve o SVG com a classe `.icone`. Herdam a cor do texto.
+"foto" |
+"desfazer")`, que devolve o SVG com a classe `.icone`. Herdam a cor do texto.
 
 **Dados** · `.tabela` dentro de `.tabela-wrap` (rolagem lateral própria) ·
 `.resumo-linha` com `.resumo-item` (faixa de números no topo) · `.vazio`

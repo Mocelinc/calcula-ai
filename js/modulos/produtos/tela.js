@@ -27,8 +27,7 @@ UI.Produtos = (() => {
   function produto(id) { return produtos.find((p) => p.id === id); }
 
   function custoMedio(p) {
-    const calculado = Impressoes.custoMedioDoProduto(p.id, Storage.getRegistros(), UI.Rolos.lista());
-    return calculado || Number(p.custoMedio) || 0;
+    return Impressoes.custoDoProduto(p, Storage.getRegistros(), UI.Rolos.lista());
   }
 
   // --------------------------------------------------------------- Desenho
@@ -52,6 +51,7 @@ UI.Produtos = (() => {
               <div>
                 <strong>${escapeHtml(p.nome)}</strong>
                 ${p.obs ? `<span class="sub">${escapeHtml(p.obs)}</span>` : ""}
+                <button type="button" class="btn btn-secondary btn-sm prod-imprimi so-celular">Imprimi</button>
               </div>
             </div>
           </td>
@@ -65,6 +65,7 @@ UI.Produtos = (() => {
           <td class="num ${classeMargem}">${preco > 0 ? Formato.pct(margem) : "—"}</td>
           <td>${p.ativo === false ? "Não" : "Sim"}</td>
           <td class="acoes">
+            <button type="button" class="btn btn-secondary btn-sm prod-imprimi so-pc">Imprimi</button>
             <button type="button" class="btn btn-icon btn-ghost prod-editar" title="Editar" aria-label="Editar produto">${UI.icone("editar")}</button>
             <button type="button" class="btn btn-icon btn-ghost btn-danger prod-excluir" title="Excluir" aria-label="Excluir produto">${UI.icone("excluir")}</button>
           </td>
@@ -188,7 +189,8 @@ UI.Produtos = (() => {
     $("prodPreco").placeholder = p && p.precoSugerido
       ? `a definir — sugestão ${p.precoSugerido.toFixed(2)}`
       : "a definir";
-    $("prodCusto").value = p ? (p.custoMedio || 0) : 0;
+    // O custo que está valendo, com centavos. Trocar aqui passa a valer no lugar da média.
+    $("prodCusto").value = p ? Math.round(custoMedio(p) * 100) / 100 : 0;
     $("prodAtivo").value = p && p.ativo === false ? "nao" : "sim";
     $("prodObs").value = p ? (p.obs || "") : "";
 
@@ -211,6 +213,11 @@ UI.Produtos = (() => {
       ativo: $("prodAtivo").value === "sim",
       obs: $("prodObs").value.trim(),
     };
+
+    // Custo que ninguém mexeu fica como estava: abrir e salvar não o corrige.
+    const eraCusto = editando ? Math.round(custoMedio(editando) * 100) / 100 : 0;
+    if (editando && dados.custoMedio === eraCusto) delete dados.custoMedio;
+    else dados.custoDesde = UI.isoLocal(new Date());
 
     // Guarda agora qual produto é: a espera da foto dá tempo de a lista mudar.
     const antes = editando;
@@ -269,6 +276,7 @@ UI.Produtos = (() => {
    * preço e observação: só tempo, peso e custo mudam.
    */
   function salvarDoCalculo(id, nome, numeros) {
+    numeros = { ...numeros, custoDesde: UI.isoLocal(new Date()) };
     Storage.salvarItem("produtos", id, produto(id)
       ? numeros
       : { nome, categoria: "venda", precoPadrao: 0, ativo: true, obs: "", ...numeros });
@@ -332,6 +340,7 @@ UI.Produtos = (() => {
       if (!p) return;
 
       if (e.target.closest(".prod-editar")) abrir(p);
+      if (e.target.closest(".prod-imprimi")) UI.Imprimi.abrir(p);
 
       if (e.target.closest(".prod-excluir")) {
         const usos = Storage.getRegistros().filter((r) => r.produtoId === p.id).length;
