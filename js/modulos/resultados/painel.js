@@ -32,7 +32,7 @@ UI.Painel = (() => {
 
   function render() {
     if (!$("painelDestaques")) return;
-    const registros = Storage.getRegistros();
+    const registros = Storage.getRegistros().filter(Impressoes.vale);
     const despesas = Storage.getDespesas();
     const rolos = UI.Rolos.lista();
     const ind = Resultados.indicadores(registros, despesas, rolos, de(), ate());
@@ -106,12 +106,18 @@ UI.Painel = (() => {
   }
 
   function pessoal(ind) {
-    const p = ind.pessoal;
+    const p = ind.pessoal, g = ind.guardado, f = ind.falhas;
+    const outras = [
+      ...(g.pecas ? [["Prontas, ainda não vendidas", `${Formato.plural(g.pecas, "peça")} · custo ${moeda(g.custoTotal)}`]] : []),
+      ...(f.vezes ? [["Falhas", `${f.vezes} · ${Formato.gramasInteiras(f.pesoG)} · custo ${moeda(f.custoTotal)}`, "", "ruim"]] : []),
+    ];
     if (!p.pecas) {
-      $("painelPessoal").innerHTML = '<li class="nota">Nenhuma impressão de uso pessoal no período.</li>';
+      if (outras.length) preencherLinhas("painelPessoal", outras);
+      else $("painelPessoal").innerHTML = '<li class="nota">Nenhuma impressão de uso pessoal no período.</li>';
       return;
     }
     preencherLinhas("painelPessoal", [
+      ...outras,
       ["Peças impressas para uso próprio", String(p.pecas)],
       ["Filamento consumido", Formato.gramasInteiras(p.pesoG)],
       ["Valor gasto em filamento", moeda(p.custoMaterial)],
@@ -178,11 +184,10 @@ UI.Painel = (() => {
    * todas as datas, não só o período — conta a receber não some no mês seguinte.
    */
   function atencao(registros, rolos) {
-    const cfg = Storage.getNegocio();
     const itens = [];
 
     rolos.forEach((r) => {
-      const e = Filamentos.estadoDoRolo(r, registros, cfg);
+      const e = UI.Rolos.estado(r);
       if (!e.pedeAtencao) return;
       const selo = e.status === "esgotado" ? '<span class="selo selo-esgotado">esgotado</span>'
         : e.status === "baixo" ? '<span class="selo selo-baixo">baixo</span>'
@@ -260,10 +265,8 @@ UI.Painel = (() => {
   }
 
   function estoque(rolos) {
-    const regs = Storage.getRegistros();
-    const cfg = Storage.getNegocio();
     const itens = rolos
-      .map((r) => ({ rolo: r, e: Filamentos.estadoDoRolo(r, regs, cfg) }))
+      .map((r) => ({ rolo: r, e: UI.Rolos.estado(r) }))
       .filter((x) => x.e.pedeAtencao)
       .sort((a, b) => a.e.pct - b.e.pct)
       .map((x) => ({

@@ -164,6 +164,14 @@ class Validacao(Base):
         self.assertEqual(self.pedir("GET", "estado")[1]["produtos"]["dados"], dados)
 
 
+class Movimentos(Base):
+    def test_acertos_do_rolo_sincronizam_como_as_outras_listas(self):
+        m = [{"id": "mov-1", "roloId": "r1", "gramas": -12.5, "motivo": "balanca"}]
+        self.assertEqual(self.gravar("movimentos", m, 0)[0], 200)
+        self.assertEqual(self.pedir("GET", "estado")[1]["movimentos"]["dados"], m)
+        self.assertEqual(self.gravar("movimentos", {}, 1)[0], 422)
+
+
 class Fotos(Base):
     def test_ciclo_da_foto(self):
         self.assertEqual(self.pedir("PUT", "foto/f1", b"imagem", tipo="image/webp")[0], 200)
@@ -359,6 +367,61 @@ class Migracao(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.pasta, ignore_errors=True)
+
+    def preparar_003(self):
+        for qual in ("001_versao.py", "002_calculos.py"):
+            self.rodar("ida", qual)
+
+    def colecao(self, nome):
+        c = sqlite3.connect(self.banco)
+        try:
+            linha = c.execute("select dados from colecoes where nome = ?", (nome,)).fetchone()
+            return json.loads(linha[0]) if linha else []
+        finally:
+            c.close()
+
+    def por(self, nome, dados):
+        c = sqlite3.connect(self.banco)
+        c.execute("insert into colecoes (nome, dados, atualizado_em, versao) values (?, ?, 1, 1) "
+                  "on conflict(nome) do update set dados = excluded.dados", (nome, json.dumps(dados, ensure_ascii=False)))
+        c.commit()
+        c.close()
+
+    def test_003_congela_o_custo_sem_mexer_no_saldo_e_volta(self):
+        self.preparar_003()
+        if not os.environ.get("CALCULA_COPIA"):
+            self.por("rolos", [{"id": "r1", "nome": "P01 Água", "pesoInicialG": 1000, "custoTotal": 80}])
+            self.por("registros", [{"id": "a", "filamentos": [{"roloId": "r1", "pesoUnitG": 10}, {"roloId": "sumiu", "pesoUnitG": 1}], "qtd": 2},
+                                   {"id": "b", "roloId": "r1", "pesoUnitG": 5}])
+        dados = self.conteudo()[0]
+        rolos, registros = self.colecao("rolos"), self.colecao("registros")
+        self.assertIn("ida ok", self.rodar("ida", "003_filamento.py"))
+        self.assertEqual(self.rodar("ida", "003_filamento.py"), "nada a fazer")
+        custo = {r["id"]: r["custoTotal"] / r["pesoInicialG"] for r in rolos}
+        for antes, depois in zip(registros, self.colecao("registros"), strict=True):
+            for f in depois.get("filamentos", []):
+                self.assertEqual(f.pop("custoG", None), custo.get(f["roloId"]))
+            self.assertEqual(antes, depois)
+        for antes, depois in zip(rolos, self.colecao("rolos"), strict=True):
+            self.assertEqual(depois.pop("codigo"), antes["nome"].split()[0])
+            self.assertEqual(antes, depois)
+        p, _ = subir(self.banco)
+        descer(p)
+        self.assertIn("volta ok", self.rodar("volta", "003_filamento.py"))
+        self.assertEqual([(n, d) for n, d, _ in self.conteudo()[0]], [(n, d) for n, d, _ in dados])
+
+    def test_003_volta_guarda_o_desfeito_e_a_ida_devolve(self):
+        self.preparar_003()
+        self.por("rolos", [{"id": "r1", "nome": "P01 Preto", "pesoInicialG": 1000, "custoTotal": 80}])
+        self.por("registros", [{"id": "a", "filamentos": [{"roloId": "r1", "pesoUnitG": 10}], "qtd": 1},
+                               {"id": "b", "filamentos": [{"roloId": "r1", "pesoUnitG": 70}], "qtd": 1, "desfeitoEm": "2026-12-28"}])
+        self.por("movimentos", [{"id": "m", "roloId": "r1", "gramas": -40}])
+        self.rodar("ida", "003_filamento.py")
+        self.assertIn("P01 Preto: 950 g vira 990 g", self.rodar("volta", "003_filamento.py"))
+        self.assertEqual([r["id"] for r in self.colecao("registros")], ["a"])
+        self.assertEqual(self.rodar("volta", "003_filamento.py"), "nada a fazer")
+        self.rodar("ida", "003_filamento.py")
+        self.assertEqual([r["id"] for r in self.colecao("registros")], ["a", "b"])
 
     def test_ida_e_volta_nao_mudam_os_dados(self):
         dados, colunas = self.conteudo()

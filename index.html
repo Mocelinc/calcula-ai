@@ -262,10 +262,15 @@
         <h2>Estoque de filamentos</h2>
         <p class="hint">Um cartão por rolo. O peso restante desconta sozinho o que as impressões consumiram.</p>
       </div>
-      <button type="button" id="btnAddMaterial" class="btn btn-primary">＋ Adicionar rolo</button>
+      <div class="cabecalho-botoes">
+        <button type="button" id="btnEtiquetas" class="btn btn-ghost">Etiquetas</button>
+        <button type="button" id="btnAddMaterial" class="btn btn-ghost">＋ Adicionar rolo</button>
+        <button type="button" id="btnComprei" class="btn btn-primary">Comprei filamento</button>
+      </div>
     </header>
     <div class="resumo-linha" id="resumoEstoque"></div>
     <div class="profile-list" id="materialList"></div>
+    <button type="button" id="btnVerGuardados" class="btn btn-ghost btn-sm" hidden></button>
   </section>
 
   <!-- ---------------------------------------------------------------- -->
@@ -334,8 +339,11 @@
       <div class="chip-row" id="filtroVendas" role="group" aria-label="Mostrar">
         <button type="button" class="chip is-active" data-filtro="">Todas</button>
         <button type="button" class="chip" data-filtro="venda">Só vendas</button>
+        <button type="button" class="chip" data-filtro="guardado">Ainda não vendi</button>
         <button type="button" class="chip" data-filtro="pessoal">Uso pessoal</button>
         <button type="button" class="chip" data-filtro="receber">A receber</button>
+        <button type="button" class="chip" data-filtro="falha">Falhas</button>
+        <button type="button" class="chip" data-filtro="desfeitos">Desfeitos</button>
       </div>
       <div class="periodo-livre" id="periodoLivreVendas" hidden>
         <label class="field">De <input type="date" id="vendaDe" /></label>
@@ -762,7 +770,9 @@
         <label for="vendaTipo">Tipo</label>
         <select id="vendaTipo">
           <option value="venda">Venda</option>
+          <option value="guardado">Ainda não vendi</option>
           <option value="pessoal">Uso pessoal</option>
+          <option value="falha">Falhou</option>
         </select>
       </div>
     </div>
@@ -938,7 +948,12 @@
       <input type="text" id="roloFornecedor" placeholder="ex: Mercado Livre" />
     </div>
 
-    <p class="hint">O peso restante não se digita: ele desconta sozinho o que as impressões registradas consumiram.</p>
+    <label class="check" id="campoRoloDespesa">
+      <input type="checkbox" id="roloDespesa" />
+      <span>Lançar esta compra também em Despesas</span>
+    </label>
+
+    <p class="hint">O peso restante não se digita: ele desconta sozinho o que as impressões registradas consumiram. Para acertar pela balança, use Abrir no cartão do rolo.</p>
 
     <div class="dlg-acoes">
       <button type="button" class="btn btn-ghost btn-danger dlg-excluir" id="btnExcluirRolo" hidden>Excluir rolo</button>
@@ -947,6 +962,171 @@
     </div>
   </form>
 </dialog>
+
+<dialog class="dlg" id="dlgFicha" aria-labelledby="tituloFicha">
+  <div class="dlg-form">
+    <div>
+      <h3 id="tituloFicha">Rolo</h3>
+      <p class="hint" id="fichaSobre"></p>
+    </div>
+    <div class="ficha-saldo"><span>Saldo</span><strong id="fichaSaldo">0 g</strong></div>
+    <p class="calc-mudanca" id="fichaAviso" hidden>O app já descontou mais do que havia no rolo. Pese para acertar.</p>
+    <div class="ficha-acoes">
+      <button type="button" class="btn btn-primary" id="btnFichaPesar">Pesar</button>
+      <button type="button" class="btn btn-secondary" id="btnFichaIgual">Comprei mais um igual</button>
+      <button type="button" class="btn btn-ghost" id="btnFichaAcabou">Acabou</button>
+      <button type="button" class="btn btn-ghost" id="btnFichaEtiqueta">Etiqueta</button>
+      <button type="button" class="btn btn-ghost" id="btnFichaEditar">Editar</button>
+    </div>
+    <div>
+      <span class="label-como">Entradas e saídas</span>
+      <ul class="extrato" id="fichaExtrato"></ul>
+    </div>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlgPesar" aria-labelledby="tituloPesar">
+  <form class="dlg-form" id="formPesar">
+    <div>
+      <h3 id="tituloPesar">Acertar pela balança</h3>
+      <p class="hint" id="pesarNome"></p>
+    </div>
+    <div class="field">
+      <label for="pesarTotal">Peso do rolo na balança</label>
+      <div class="input-unidade">
+        <input type="number" id="pesarTotal" min="0" step="0.1" inputmode="decimal" />
+        <span aria-hidden="true">g</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="pesarCarretel">Peso do carretel vazio</label>
+      <div class="input-unidade">
+        <input type="number" id="pesarCarretel" min="0" step="0.1" inputmode="decimal" aria-describedby="pesarCarretelDica" />
+        <span aria-hidden="true">g</span>
+      </div>
+      <span class="field-hint" id="pesarCarretelDica"></span>
+    </div>
+    <p class="hint" id="previaPesar" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="btnPesarSalvar">Acertar o saldo</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgCompra" aria-labelledby="tituloCompra">
+  <form class="dlg-form" id="formCompra">
+    <h3 id="tituloCompra">Comprei filamento</h3>
+    <div class="field">
+      <label for="compraTipo">Qual</label>
+      <select id="compraTipo"></select>
+    </div>
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="compraQtd">Quantos rolos</label>
+        <input type="number" id="compraQtd" min="1" max="50" step="1" value="1" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label for="compraPreco">Preço de cada (R$)</label>
+        <input type="number" id="compraPreco" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="field">
+        <label for="compraData">Data</label>
+        <input type="date" id="compraData" />
+      </div>
+    </div>
+    <label class="check" for="compraDespesa">
+      <input type="checkbox" id="compraDespesa" checked />
+      <span>Lançar também em Despesas</span>
+    </label>
+    <p class="hint" id="previaCompra" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary">Colocar no estoque</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgImprimi" aria-labelledby="tituloImprimi">
+  <form class="dlg-form" id="formImprimi" autocomplete="off">
+    <h3 id="tituloImprimi">Imprimi</h3>
+
+    <div class="field">
+      <span class="label-como">Como foi</span>
+      <div class="chip-row" id="impDestino" role="group" aria-label="Como foi">
+        <button type="button" class="chip" data-destino="guardado">Pronta, ainda não vendi</button>
+        <button type="button" class="chip" data-destino="venda">Vendi</button>
+        <button type="button" class="chip" data-destino="pessoal">Uso pessoal</button>
+        <button type="button" class="chip" data-destino="falha">Falhou</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="impPecas" id="impPecasRotulo">Quantas peças saíram</label>
+      <input type="number" id="impPecas" class="input-curto" min="1" step="1" value="1" inputmode="numeric" />
+    </div>
+
+    <div id="impCamposFalha" class="imp-grupo" hidden>
+      <div class="field">
+        <span class="label-como">Até onde imprimiu</span>
+        <div class="chip-row" id="impParte" role="group" aria-label="Até onde imprimiu">
+          <button type="button" class="chip" data-parte="0.25">25%</button>
+          <button type="button" class="chip" data-parte="0.5">50%</button>
+          <button type="button" class="chip" data-parte="0.75">75%</button>
+          <button type="button" class="chip" data-parte="1">Até o fim</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="impMotivo">O que aconteceu <span class="opcional">(opcional)</span></label>
+        <select id="impMotivo">
+          <option value="">Não sei</option>
+          <option>Soltou da mesa</option>
+          <option>Entupiu</option>
+          <option>Acabou o filamento</option>
+          <option>Faltou luz</option>
+          <option>Ficou feia</option>
+          <option>Eu cancelei</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="impCamposVenda" class="imp-grupo" hidden>
+      <div class="field-row two-col">
+        <div class="field">
+          <label for="impPreco">Preço por peça (R$)</label>
+          <input type="number" id="impPreco" min="0" step="0.01" inputmode="decimal" />
+        </div>
+        <div class="field">
+          <label for="impCliente">Cliente <span class="opcional">(opcional)</span></label>
+          <input type="text" id="impCliente" />
+        </div>
+      </div>
+      <label class="check" for="impPago">
+        <input type="checkbox" id="impPago" />
+        <span>Já me pagaram</span>
+      </label>
+    </div>
+
+    <div class="field">
+      <span class="label-como">De qual rolo saiu <span class="hint-inline">gramas da mesa inteira</span></span>
+      <p class="hint" id="impOrigem"></p>
+      <div id="impFilamentos"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnImpOutroRolo">＋ Usei outro rolo também</button>
+    </div>
+
+    <p class="hint" id="previaImprimi" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="btnImprimiSalvar">Baixar do estoque</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Só aparece no papel -->
+<div id="etiquetas" aria-hidden="true"></div>
 
 <dialog class="dlg" id="dlgImpressora">
   <form class="dlg-form" id="formImpressora">
@@ -999,6 +1179,7 @@
 <script src="js/base/ui.js" defer></script>
 <script src="js/modulos/calculadora/regras.js" defer></script>
 <script src="js/modulos/filamentos/regras.js" defer></script>
+<script src="js/modulos/filamentos/qr.js" defer></script>
 <script src="js/modulos/impressoes/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
 <script src="js/modulos/calculos/regras.js" defer></script>
@@ -1006,7 +1187,9 @@
 <script src="js/modulos/calculadora/materiais.js" defer></script>
 <script src="js/modulos/calculadora/resultado.js" defer></script>
 <script src="js/modulos/filamentos/tela.js" defer></script>
+<script src="js/modulos/filamentos/ficha.js" defer></script>
 <script src="js/modulos/impressoes/tela.js" defer></script>
+<script src="js/modulos/impressoes/imprimi.js" defer></script>
 <script src="js/modulos/produtos/tela.js" defer></script>
 <script src="js/modulos/calculos/tela.js" defer></script>
 <script src="js/modulos/resultados/painel.js" defer></script>

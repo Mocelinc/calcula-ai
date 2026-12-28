@@ -15,10 +15,12 @@ const Resultados = (() => {
    */
   function indicadores(registros, despesas, rolos, de, ate) {
     const mapa = Filamentos.mapaDeRolos(rolos);
-    const noPeriodo = (registros || []).filter((r) => Contas.dentroDoPeriodo(r.data, de, ate));
+    const noPeriodo = (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate));
 
     let faturamento = 0, recebido = 0, aReceber = 0, custoPecas = 0, custoMaterialVendas = 0;
     let pesoVendido = 0, pecasVendidas = 0, vendas = 0;
+    const guardado = { pecas: 0, pesoG: 0, custoTotal: 0 };   // prontas, ainda não vendidas
+    const falhas = { vezes: 0, pesoG: 0, custoTotal: 0 };
     let pesoPessoal = 0, pecasPessoais = 0, custoPessoal = 0, materialPessoal = 0;
 
     noPeriodo.forEach((reg) => {
@@ -32,6 +34,10 @@ const Resultados = (() => {
         pecasVendidas += t.qtd;
         if (reg.statusPagamento === "pago") recebido += t.valorTotal;
         else aReceber += t.valorTotal;
+      } else if (reg.tipo === "guardado") {
+        guardado.pecas += t.qtd; guardado.pesoG += t.pesoTotalG; guardado.custoTotal += t.custoTotal;
+      } else if (reg.tipo === "falha") {
+        falhas.vezes++; falhas.pesoG += t.pesoTotalG; falhas.custoTotal += t.custoTotal;
       } else {
         pesoPessoal += t.pesoTotalG;
         pecasPessoais += t.qtd;
@@ -45,7 +51,7 @@ const Resultados = (() => {
       .reduce((s, d) => s + totalDaDespesa(d), 0);
 
     const lucroVendas = faturamento - custoPecas;
-    const pesoTotal = pesoVendido + pesoPessoal;
+    const pesoTotal = pesoVendido + pesoPessoal + guardado.pesoG + falhas.pesoG;
 
     return {
       faturamento, recebido, aReceber, custoPecas, lucroVendas,
@@ -54,6 +60,7 @@ const Resultados = (() => {
       margemMedia: Contas.margem(faturamento, lucroVendas),
       ticketMedio: vendas > 0 ? faturamento / vendas : 0,
       vendas, pecasVendidas, pesoVendido,
+      guardado, falhas,
       // Bloco de uso pessoal: não entra no faturamento nem no resultado.
       pessoal: {
         pecas: pecasPessoais,
@@ -112,7 +119,7 @@ const Resultados = (() => {
       return meses.get(chave);
     };
 
-    (registros || []).filter((r) => Contas.dentroDoPeriodo(r.data, de, ate)).forEach((reg) => {
+    (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate)).forEach((reg) => {
       const m = garante(reg.data.slice(0, 7));
       const t = Impressoes.totaisDoRegistro(reg, mapa);
       m.filamentoG += t.pesoTotalG;
@@ -147,7 +154,7 @@ const Resultados = (() => {
     const nomes = new Map((produtos || []).map((p) => [p.id, p.nome]));
     const linhas = new Map();
     (registros || [])
-      .filter((r) => r.tipo === "venda" && Contas.dentroDoPeriodo(r.data, de, ate))
+      .filter((r) => r.tipo === "venda" && Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate))
       .forEach((reg) => {
         const t = Impressoes.totaisDoRegistro(reg, mapa);
         const chave = reg.produtoId || reg.produtoNome || "—";

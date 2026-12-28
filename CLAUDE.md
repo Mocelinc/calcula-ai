@@ -20,8 +20,11 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tela Calculadora: resultado, composição, copiar orçamento | `js/modulos/calculadora/resultado.js` |
 | Saldo do rolo, custo por grama, aviso de término | `js/modulos/filamentos/regras.js` |
 | Tela Estoque (rolos de filamento) | `js/modulos/filamentos/tela.js` |
+| Janela do rolo: extrato, balança, compra, "acabou", etiqueta | `js/modulos/filamentos/ficha.js` |
+| Desenho do QR da etiqueta | `js/modulos/filamentos/qr.js` |
 | Custo, lucro e gramas de um registro de impressão | `js/modulos/impressoes/regras.js` |
-| Tela Vendas e impressões | `js/modulos/impressoes/tela.js` |
+| Tela Vendas e impressões, desfazer um registro | `js/modulos/impressoes/tela.js` |
+| Botão "Imprimi" do produto, com a falha | `js/modulos/impressoes/imprimi.js` |
 | Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/modulos/produtos/tela.js` |
 | Peças fatiadas: somar mesas, sugerir rolo, preparar a conta | `js/modulos/calculos/regras.js` |
 | Tela Para confirmar (cadastrar, ligar a um produto ou descartar) | `js/modulos/calculos/tela.js` |

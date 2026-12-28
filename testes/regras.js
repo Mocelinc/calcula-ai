@@ -185,6 +185,121 @@ const FATIADO = { arquivos: [
   { nome: "FINAL - teste.3mf", mesas: [{ mesa: 1, segundos: 600, gramas: 5, filamentos: [{ material: "PETG", cor: null, gramas: 5 }] }] },
 ] };
 
+// ------------------------------------------ Extrato, falha, desfazer, balança
+
+const ACERTO = { id: "m1", roloId: "r1", gramas: -30, motivo: "balanca", data: "2026-10-12" };
+
+teste("extrato: o saldo é a soma das linhas, com compra, impressão, falha e balança", () => {
+  const regs = [VENDA, { ...VENDA, id: "f1", tipo: "falha", qtd: 1, data: "2026-10-11" }];
+  const linhas = Filamentos.extrato(ROLO, regs, [ACERTO]);
+  igual(linhas.map((l) => [l.tipo, l.gramas]), [["compra", 1000], ["impressao", -100], ["falha", -50], ["balanca", -30]]);
+  perto(Filamentos.estadoDoRolo(ROLO, regs, {}, [ACERTO]).saldo, 820);
+});
+teste("desfazer: entra o movimento contrário, o saldo volta e a venda sai das contas", () => {
+  const desfeita = { ...VENDA, desfeitoEm: "2026-10-13" };
+  igual(Filamentos.extrato(ROLO, [desfeita], []).map((l) => [l.tipo, l.gramas]), [["compra", 1000], ["impressao", -100], ["desfeito", 100]]);
+  perto(Filamentos.estadoDoRolo(ROLO, [desfeita], {}).saldo, 1000);
+  const ind = Resultados.indicadores([desfeita], [], [ROLO], "2026-10-01", "2026-10-31");
+  perto(ind.faturamento, 0); perto(ind.pesoTotal, 0);
+  igual(Resultados.resumoMensal([desfeita], [], [ROLO]), []); igual(Resultados.ranking([desfeita], [], [ROLO]), []);
+  perto(Impressoes.custoMedioDoProduto("p", [{ ...desfeita, produtoId: "p" }], [ROLO]), 0);
+});
+teste("desfazer: acerto da balança desfeito também volta", () => {
+  perto(Filamentos.estadoDoRolo(ROLO, [], {}, [{ ...ACERTO, desfeitoEm: "2026-10-13" }]).saldo, 1000);
+});
+teste("rolo: gastar mais do que tinha aparece negativo", () => {
+  const e = Filamentos.estadoDoRolo(ROLO, [{ ...VENDA, qtd: 24 }], {});
+  perto(e.saldo, -200); perto(e.restante, 0); perto(e.valorRestante, 0); igual(e.status, "esgotado");
+});
+teste("rolo: fechado, em uso e acabou; o que acabou não pede atenção", () => {
+  igual(Filamentos.estadoDoRolo(ROLO, [], {}).situacao, "fechado");
+  igual(Filamentos.estadoDoRolo(ROLO, [VENDA], {}).situacao, "em uso");
+  const e = Filamentos.estadoDoRolo({ ...ROLO, ativo: false }, [{ ...VENDA, qtd: 20 }], {});
+  igual([e.situacao, e.pedeAtencao], ["acabou", false]);
+});
+teste("balança: desconta o carretel e diz a diferença", () => {
+  igual(Filamentos.acertoPorPeso(850, 1012.4, 200), { filamento: 812.4, diferenca: -37.6 });
+});
+teste("balança: o peso do carretel é o mesmo para a marca escrita de outro jeito", () => {
+  igual(Filamentos.campoDoCarretel({ marca: " SUNLU" }), Filamentos.campoDoCarretel({ marca: "Sunlu" }));
+});
+teste("custo congelado: mudar o preço do rolo não muda o material de ontem", () => {
+  const reg = { ...VENDA, filamentos: Impressoes.congelarCusto(VENDA.filamentos, [ROLO]) };
+  perto(Impressoes.totaisDoRegistro(reg, [{ ...ROLO, custoTotal: 300 }]).custoMaterialTotal, 10);
+  perto(Impressoes.totaisDoRegistro(VENDA, [{ ...ROLO, custoTotal: 300 }]).custoMaterialTotal, 30, "sem congelar");
+  const editado = Impressoes.congelarCusto([{ roloId: "r1", pesoUnitG: 60 }], [{ ...ROLO, custoTotal: 300 }], reg.filamentos);
+  perto(editado[0].custoG, 0.1, "corrigir as gramas mantém o custo do dia");
+});
+teste("código: lê do nome, continua a sequência e respeita o campo próprio", () => {
+  const rolos = [{ nome: "P01 Preto" }, { nome: "P11 Verde" }, { nome: "Sem código" }];
+  igual(rolos.map(Filamentos.codigoDe), ["P01", "P11", ""]);
+  igual(Filamentos.proximosCodigos(rolos, 2), ["P12", "P13"]);
+  igual(Filamentos.proximosCodigos([], 1), ["P01"]);
+  igual(Filamentos.codigoDe({ codigo: "P05", nome: "Outro nome" }), "P05");
+  igual(Filamentos.nomeDoTipo({ nome: "PETG Preto" }), "PETG Preto");
+});
+teste("compra: rolos iguais, com o último preço e códigos novos", () => {
+  const rolos = [{ id: "a", nome: "P01 Voolt3D Preto", marca: "Voolt3D", material: "PLA", cor: "Preto", pesoInicialG: 1000, custoTotal: 70, dataCompra: "2026-08-01" },
+                 { id: "b", nome: "P02 Voolt3D Preto", marca: "voolt3d", material: "pla", cor: "preto", pesoInicialG: 1000, custoTotal: 80, dataCompra: "2026-10-01" }];
+  const tipos = Filamentos.tipos(rolos);
+  igual(tipos.map((t) => t.id), ["b"]);
+  const novos = Filamentos.comprar(tipos[0], ["P03", "P04"], { preco: 80, data: "2026-12-28" });
+  igual(novos.map((r) => [r.codigo, r.nome, r.custoTotal, r.ativo]), [["P03", "P03 Voolt3D Preto", 80, true], ["P04", "P04 Voolt3D Preto", 80, true]]);
+});
+teste("sugestão: fica no rolo de sempre; sem saldo, vai para um igual já aberto", () => {
+  const r = (id, extra) => ({ id, material: "PLA", cor: "Preto", marca: "X", pesoInicialG: 1000, ...extra });
+  const rolos = [r("a"), r("novo"), r("aberto"), r("outra-marca", { marca: "Y" }), r("azul", { cor: "Azul" }), r("petg", { material: "PETG" })];
+  const gasto = { a: 950, aberto: 300, "outra-marca": 500 };
+  const estado = (x) => Filamentos.estadoDoRolo(x, gasto[x.id] ? [{ roloId: x.id, pesoUnitG: gasto[x.id], qtd: 1 }] : [], {});
+  const escolher = (g, lista = rolos) => Filamentos.escolherRolo("a", g, lista, estado);
+  igual([escolher(50), escolher(51), escolher(800), escolher(5000)], ["a", "aberto", "novo", "a"]);
+  igual(escolher(51, [r("a"), r("azul", { cor: "Azul" })]), "a");
+  igual(escolher(10, [r("a", { ativo: false })]), "");
+  igual(Filamentos.escolherRolo("sumiu", 1, rolos, estado), "");
+});
+teste("receita: do cadastro; sem ela, da última impressão que deu certo", () => {
+  const p = { id: "p" };
+  const regs = [{ ...VENDA, produtoId: "p" }, { ...VENDA, id: "n", produtoId: "p", data: "2026-10-11", filamentos: [{ roloId: "r2", pesoUnitG: 7 }] },
+                { ...VENDA, id: "f", produtoId: "p", data: "2026-10-12", tipo: "falha" }, { ...VENDA, id: "d", produtoId: "p", data: "2026-10-13", desfeitoEm: "x" }];
+  igual(Impressoes.receita(p, regs), [{ roloId: "r2", pesoUnitG: 7 }]);
+  igual(Impressoes.receita({ ...p, filamentos: [{ roloId: "r1", pesoUnitG: 3 }] }, regs), [{ roloId: "r1", pesoUnitG: 3 }]);
+  igual(Impressoes.receita({ id: "x", pesoG: 9 }, regs), [{ roloId: "", pesoUnitG: 9 }]);
+  igual(Impressoes.receita({ id: "x" }, regs), []);
+});
+
+const IMPRIMI = { produto: { id: "p", nome: "Vaso" }, data: "2026-12-28", pecas: 3, linhas: [{ roloId: "r1", gramas: 100 }, { roloId: "", gramas: 5 }],
+                  custoUnit: 4, precoUnit: 10, cliente: "Ana", pago: false, parte: 0.5, motivo: "Entupiu" };
+teste("imprimi: a mesa inteira sai do rolo, dividida pelas peças", () => {
+  const reg = Impressoes.montar({ ...IMPRIMI, destino: "guardado" }, [ROLO]);
+  perto(Impressoes.gramasDoRolo(reg, "r1"), 100); igual([reg.qtd, reg.precoUnit, reg.cliente, reg.statusPagamento, reg.filamentos.length], [3, 0, "", "pendente", 1]);
+  const ind = Resultados.indicadores([reg], [], [ROLO], "", "");
+  igual([ind.faturamento, ind.aReceber, ind.pessoal.pecas, ind.guardado.pecas], [0, 0, 0, 3]);
+});
+teste("imprimi: venda leva preço, cliente e se já pagou", () => {
+  const reg = Impressoes.montar({ ...IMPRIMI, destino: "venda" }, [ROLO]);
+  igual([reg.tipo, reg.precoUnit, reg.cliente, reg.statusPagamento], ["venda", 10, "Ana", "pendente"]);
+  perto(Impressoes.totaisDoRegistro(reg, [ROLO]).lucro, 18);
+});
+teste("falhou: gasta filamento e custo na medida, sem virar venda nem uso pessoal", () => {
+  const reg = Impressoes.montar({ ...IMPRIMI, destino: "falha", linhas: [{ roloId: "r1", gramas: 50 }] }, [ROLO]);
+  igual([reg.qtd, reg.pecas, reg.motivo, reg.custoUnit, reg.precoUnit], [1, 3, "Entupiu", 6, 0]);
+  const ind = Resultados.indicadores([reg], [], [ROLO], "", "");
+  igual([ind.falhas.vezes, ind.falhas.pesoG, ind.pessoal.pecas, ind.vendas, ind.pesoTotal], [1, 50, 0, 0, 50]);
+});
+teste("custo do produto: o corrigido vale; sem correção, a média das impressões", () => {
+  const regs = [{ ...VENDA, produtoId: "p", custoUnit: 8 }];
+  perto(Impressoes.custoDoProduto({ id: "p", custoMedio: 5 }, regs, []), 8);
+  perto(Impressoes.custoDoProduto({ id: "p", custoMedio: 5, custoDesde: "2026-12-28" }, regs, []), 5);
+  perto(Impressoes.custoDoProduto({ id: "p", custoMedio: 5, tempoMin: 60 }, regs, []), 5);
+});
+teste("etiqueta: grade do QR no tamanho certo e sempre igual", () => {
+  const g = QR.grade("http://192.0.2.10:8081/#rolo=rolo-planilha-1");
+  igual([g.length, QR.grade("a").length, QR.grade("k".repeat(106)).length], [33, 21, 41]);
+  // Soma conferida em 28/12/2026 com um leitor de verdade (OpenCV).
+  igual(g.flat().reduce((s, v, i) => (s * 31 + v + i) % 1000003, 7), 473835);
+  let recusou = false; try { QR.grade("k".repeat(107)); } catch (err) { recusou = true; } igual(recusou, true);
+});
+
 teste("fatiado: soma as mesas e junta a mesma cor", () => {
   const t = Calculos.somar(FATIADO);
   igual([t.segundos, t.gramas, t.filamentos.map((f) => f.gramas)], [6000, 85, [70, 10, 5]]);
@@ -212,6 +327,9 @@ teste("fatiado: sugere rolo do mesmo material e da cor mais parecida", () => {
 teste("fatiado: avisa quando a cor do rolo não é a do projeto", () => {
   const preto = { cor: "Preto", nome: "P01" };
   igual(["#111111", "#FFFFFF", null].map((cor) => Calculos.corCombina({ cor }, preto)), [true, false, true]);
+});
+teste("fatiado: tom apagado é cinza, e verde bem escuro continua verde", () => {
+  igual(["#4F5B70", "#0F3F2C", "#A5D8E2", "#141414", "#F2F2EE"].map(Calculos.nomeDaCor), ["cinza", "verde", "celeste", "preto", "branco"]);
 });
 teste("fatiado: nome da cor", () => {
   igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);

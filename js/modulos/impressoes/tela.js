@@ -4,7 +4,7 @@
    É ela que amarra o resto — consome gramas do rolo, usa o custo do
    produto e alimenta o faturamento. Uso pessoal entra aqui também, mas
    só como consumo: não vira receita nem lucro.
-   Público: UI.Vendas.{ load, bind, atualizarListas, registros, atualizar }
+   Público: UI.Vendas.{ load, bind, atualizarListas, registros, atualizar, desfazer }
    ========================================================================= */
 
 UI.Vendas = (() => {
@@ -14,7 +14,8 @@ UI.Vendas = (() => {
 
   let registros = [];
   let editando = null;
-  let filtro = "";   // "" | "venda" | "pessoal" | "receber"
+  let filtro = "";   // "" | "venda" | "pessoal" | "guardado" | "falha" | "receber" | "desfeitos"
+  let pesoDigitado = false;
   let periodoLigado = false;
 
   function load() {
@@ -37,8 +38,9 @@ UI.Vendas = (() => {
     const de = $("vendaDe").value, ate = $("vendaAte").value;
     return registros
       .filter((r) => Contas.dentroDoPeriodo(r.data, de, ate))
+      .filter((r) => Impressoes.vale(r) === (filtro !== "desfeitos"))
       .filter((r) => {
-        if (filtro === "venda" || filtro === "pessoal") return r.tipo === filtro;
+        if (["venda", "pessoal", "guardado", "falha"].includes(filtro)) return r.tipo === filtro;
         if (filtro === "receber") return r.tipo === "venda" && r.statusPagamento !== "pago";
         return true;
       })
@@ -47,6 +49,11 @@ UI.Vendas = (() => {
 
   // --------------------------------------------------------------- Desenho
 
+  const SELO_TIPO = {
+    pessoal: '<span class="selo selo-pessoal">uso pessoal</span>',
+    guardado: '<span class="selo selo-premium">ainda não vendi</span>',
+    falha: '<span class="selo selo-esgotado">falhou</span>',
+  };
   const SELO_PGTO = { pago: "Pago", pendente: "Pendente", parcial: "Parcial" };
 
   function render() {
@@ -67,26 +74,29 @@ UI.Vendas = (() => {
       const filamentoTexto = fils.length > 1 ? `${fils.length} filamentos` : (fils[0] || "—");
       const nome = prod ? prod.nome : reg.produtoNome || "Sem produto";
       return `
-        <tr data-id="${reg.id}" class="${venda ? "" : "linha-pessoal"}">
+        <tr data-id="${reg.id}" class="${venda || reg.tipo === "guardado" ? "" : "linha-pessoal"}">
           <td>${Formato.diaMes(reg.data)}</td>
           <td>
             <div class="celula-produto">
               ${UI.Produtos.miniaturaHtml(prod)}
               <div>
-                <strong>${escapeHtml(nome)}</strong>${venda ? "" : ' <span class="selo selo-pessoal">uso pessoal</span>'}
-                <span class="sub" title="${escapeHtml(fils.join(", "))}">${escapeHtml(filamentoTexto)} · ${Formato.gramasInteiras(t.pesoTotalG)}</span>
+                <strong>${escapeHtml(nome)}</strong>${venda ? "" : ` ${SELO_TIPO[reg.tipo] || SELO_TIPO.pessoal}`}
+                <span class="sub" title="${escapeHtml(fils.join(", "))}">${escapeHtml(filamentoTexto)} · ${Formato.gramasInteiras(t.pesoTotalG)}${reg.motivo ? ` · ${escapeHtml(reg.motivo)}` : ""}</span>
               </div>
             </div>
           </td>
           <td>${escapeHtml(reg.cliente || "—")}</td>
-          <td class="num">${t.qtd}</td>
+          <td class="num">${reg.tipo === "falha" ? "—" : t.qtd}</td>
           <td class="num">${moeda(t.custoTotal)}</td>
           <td class="num">${venda ? `<strong>${moeda(t.valorTotal)}</strong>` : "—"}</td>
           <td class="num ${venda ? (t.lucro < 0 ? "ruim" : "boa") : ""}">${venda ? moeda(t.lucro) : "—"}</td>
           <td>${venda ? `<span class="selo selo-${reg.statusPagamento}">${SELO_PGTO[reg.statusPagamento] || "—"}</span>` : "—"}</td>
           <td class="acoes">
+            ${Impressoes.vale(reg) ? `
             <button type="button" class="btn btn-icon btn-ghost venda-editar" title="Editar" aria-label="Editar registro">${UI.icone("editar")}</button>
-            <button type="button" class="btn btn-icon btn-ghost btn-danger venda-excluir" title="Excluir" aria-label="Excluir registro">${UI.icone("excluir")}</button>
+            <button type="button" class="btn btn-icon btn-ghost venda-desfazer" title="Desfazer" aria-label="Desfazer registro">${UI.icone("desfazer")}</button>` : `
+            <button type="button" class="btn btn-ghost btn-sm venda-refazer">Valer de novo</button>
+            <button type="button" class="btn btn-icon btn-ghost btn-danger venda-excluir" title="Excluir de vez" aria-label="Excluir registro de vez">${UI.icone("excluir")}</button>`}
           </td>
         </tr>`;
     }).join("");
@@ -117,7 +127,7 @@ UI.Vendas = (() => {
     // As linhas de filamento acompanham mudanças no estoque sem perder a escolha.
     $("vendaFilamentos").querySelectorAll(".vf-rolo").forEach((sel) => {
       const atual = sel.value;
-      sel.innerHTML = UI.Rolos.opcoesHtml(UI.Rolos.existe(atual) ? atual : UI.Rolos.primeiroId());
+      sel.innerHTML = UI.Rolos.opcoesHtml(atual || UI.Rolos.primeiroId());
     });
     render();
   }
@@ -136,9 +146,9 @@ UI.Vendas = (() => {
     $("vendaFilamentos").appendChild(div);
   }
 
-  function montarFilamentos(reg) {
+  function montarFilamentos(fils) {
     $("vendaFilamentos").innerHTML = "";
-    const fils = reg ? Impressoes.filamentosDe(reg) : [];
+    pesoDigitado = false;
     if (!fils.length) linhaFilamento(UI.Rolos.primeiroId(), 0);
     else fils.forEach((f) => linhaFilamento(f.roloId, f.pesoUnitG));
   }
@@ -154,7 +164,11 @@ UI.Vendas = (() => {
     editando = reg || null;
     $("tituloVenda").textContent = reg ? "Editar registro" : "Registrar impressão";
     $("vendaProduto").innerHTML = '<option value="">— sem produto —</option>' + UI.Produtos.opcoesHtml(reg ? reg.produtoId : "");
-    montarFilamentos(reg);
+    // Produto excluído continua com o nome dele, em vez de virar "sem produto".
+    if (reg && reg.produtoId && !UI.Produtos.produto(reg.produtoId)) {
+      $("vendaProduto").add(new Option(`${reg.produtoNome || "Produto"} (excluído)`, reg.produtoId, true, true));
+    }
+    montarFilamentos(reg ? Impressoes.filamentosDe(reg) : []);
     fotoDoProduto();
 
     $("vendaData").value = reg ? reg.data : UI.isoLocal(new Date());
@@ -215,13 +229,13 @@ UI.Vendas = (() => {
 
     // Quanto sobra em cada rolo depois deste registro. Se estiver editando,
     // devolve antes o que o registro antigo já tinha consumido.
-    const sobras = reg.filamentos.map((f) => {
-      const rolo = UI.Rolos.rolo(f.roloId);
+    const sobras = [...new Set(reg.filamentos.map((f) => f.roloId))].map((id) => {
+      const rolo = UI.Rolos.rolo(id);
       if (!rolo) return null;
       const e = UI.Rolos.estado(rolo);
-      const devolver = editando ? Impressoes.gramasDoRolo(editando, f.roloId) : 0;
-      const sobra = e.restante + devolver - f.pesoUnitG * reg.qtd;
-      return `${rolo.nome}: ${Formato.gramasInteiras(Math.max(0, sobra))}`;
+      const devolver = editando ? Impressoes.gramasDoRolo(editando, id) : 0;
+      const sobra = e.saldo + devolver - Impressoes.gramasDoRolo(reg, id);
+      return `${rolo.nome}: ${Formato.gramasInteiras(sobra)}`;
     }).filter(Boolean);
 
     $("previaVenda").textContent = partes.join(" · ") + (sobras.length ? ` — sobra ${sobras.join(", ")}` : "");
@@ -233,7 +247,7 @@ UI.Vendas = (() => {
       tipo: $("vendaTipo").value,
       cliente: $("vendaCliente").value.trim(),
       produtoId: $("vendaProduto").value,
-      filamentos: lerFilamentos(),
+      filamentos: Impressoes.congelarCusto(lerFilamentos(), UI.Rolos.lista(), editando && editando.filamentos),
       qtd: Math.max(1, parseInt($("vendaQtd").value, 10) || 1),
       custoUnit: Math.max(0, parseFloat($("vendaCusto").value) || 0),
       precoUnit: Math.max(0, parseFloat($("vendaPreco").value) || 0),
@@ -245,7 +259,7 @@ UI.Vendas = (() => {
     e.preventDefault();
     const dados = lerFormulario();
     const prod = UI.Produtos.produto(dados.produtoId);
-    dados.produtoNome = prod ? prod.nome : "";
+    dados.produtoNome = prod ? prod.nome : (editando && editando.produtoId === dados.produtoId && editando.produtoNome) || "";
 
     Storage.salvarItem("registros", editando ? editando.id : Storage.uid("reg"), dados, editando);
 
@@ -265,12 +279,31 @@ UI.Vendas = (() => {
     UI.flash("Registro salvo.");
   }
 
+  /** O registro sai das contas e o filamento volta. Ele continua no histórico. */
+  function desfazer(id) {
+    Storage.salvarItem("registros", id, { desfeitoEm: UI.isoLocal(new Date()) });
+    UI.recarregarDados(["registros"]);
+    UI.flash("Desfeito. O filamento voltou para o rolo.", "Valer de novo", () => refazer(id));
+  }
+
+  function refazer(id) {
+    Storage.salvarItem("registros", id, { desfeitoEm: undefined });
+    UI.recarregarDados(["registros"]);
+    UI.flash("O registro voltou a valer.");
+  }
+
   // --------------------------------------------------------------- Eventos
 
   function bind() {
     $("btnAddVenda").addEventListener("click", () => abrir(null));
     $("formVenda").addEventListener("submit", salvar);
-    $("vendaTipo").addEventListener("change", () => { aplicarTipo(); previa(); });
+    $("vendaTipo").addEventListener("change", () => {
+      // Peça que estava guardada e foi vendida: o preço do produto já entra.
+      const p = UI.Produtos.produto($("vendaProduto").value);
+      if ($("vendaTipo").value === "venda" && p && !parseFloat($("vendaPreco").value)) sugerirPreco(p);
+      aplicarTipo();
+      previa();
+    });
 
     ["vendaProduto", "vendaQtd", "vendaCusto", "vendaPreco"].forEach((id) => {
       $(id).addEventListener("input", previa);
@@ -281,7 +314,10 @@ UI.Vendas = (() => {
       linhaFilamento(UI.Rolos.primeiroId(), 0);
       previa();
     });
-    $("vendaFilamentos").addEventListener("input", previa);
+    $("vendaFilamentos").addEventListener("input", (e) => {
+      if (e.target.matches(".vf-peso")) pesoDigitado = true;
+      previa();
+    });
     $("vendaFilamentos").addEventListener("change", previa);
     $("vendaFilamentos").addEventListener("click", (e) => {
       if (!e.target.closest(".vf-remover")) return;
@@ -303,20 +339,19 @@ UI.Vendas = (() => {
 
       const custo = UI.Produtos.custoMedio(p);
       if (custo) $("vendaCusto").value = custo.toFixed(2);
-      // Peso do produto entra na primeira linha de filamento, se ela estiver zerada.
-      const primeiroPeso = $("vendaFilamentos").querySelector(".vf-peso");
-      if (p.pesoG && primeiroPeso && !parseFloat(primeiroPeso.value)) {
-        primeiroPeso.value = p.pesoG.toFixed(1);
-      }
-
-      if (p.precoPadrao) $("vendaPreco").value = p.precoPadrao;
-      else if (p.precoSugerido) {
-        // Sem preço definido: entra a sugestão da calculadora, para você
-        // confirmar ou trocar antes de salvar.
-        $("vendaPreco").value = p.precoSugerido.toFixed(2);
-      }
+      // Rolos e gramas do produto entram no lugar dos que estavam ali, a não
+      // ser que você já tenha digitado um peso.
+      const receita = Impressoes.receita(p, registros);
+      if (receita.length && !pesoDigitado) montarFilamentos(receita.map((f) => ({ ...f, roloId: f.roloId || UI.Rolos.primeiroId() })));
+      sugerirPreco(p);
       previa();
     });
+
+    // O preço do cadastro; sem ele, a sugestão da calculadora, para confirmar ou trocar.
+    function sugerirPreco(p) {
+      if (p.precoPadrao) $("vendaPreco").value = p.precoPadrao;
+      else if (p.precoSugerido) $("vendaPreco").value = p.precoSugerido.toFixed(2);
+    }
 
     $("filtroVendas").addEventListener("click", (e) => {
       const chip = e.target.closest(".chip[data-filtro]");
@@ -334,8 +369,11 @@ UI.Vendas = (() => {
 
       if (e.target.closest(".venda-editar")) abrir(reg);
 
+      if (e.target.closest(".venda-desfazer")) desfazer(reg.id);
+      if (e.target.closest(".venda-refazer")) refazer(reg.id);
+
       if (e.target.closest(".venda-excluir")) {
-        if (!confirm("Excluir este registro? O filamento volta para o estoque.")) return;
+        if (!confirm("Excluir este registro de vez? Ele some também do histórico do rolo.")) return;
         Storage.removerItem("registros", reg.id);
         load();
         UI.Rolos.atualizar();
@@ -351,5 +389,5 @@ UI.Vendas = (() => {
 
   function atualizar() { render(); }
 
-  return { load, bind, atualizarListas, registros: lista, atualizar };
+  return { load, bind, atualizarListas, registros: lista, atualizar, desfazer };
 })();

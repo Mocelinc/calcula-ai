@@ -1,8 +1,8 @@
 """
 Calcula.AI — API de dados
 =========================
-Guarda as colecoes do app (rolos, produtos, registros, despesas, negocio,
-impressoras e ajustes) num SQLite, para o celular e o PC enxergarem os
+Guarda as colecoes do app (rolos, produtos, registros, movimentos, despesas,
+negocio, impressoras e ajustes) num SQLite, para o celular e o PC enxergarem os
 mesmos dados.
 
 Cada colecao e gravada inteira e tem um numero de VERSAO, que so o servidor
@@ -38,7 +38,7 @@ BANCO = pathlib.Path(os.environ.get("CALCULA_BANCO", "/opt/calcula-ai/dados/calc
 CHAVE = os.environ.get("CALCULA_CHAVE", "")
 CHAVE_FATIAMENTO = os.environ.get("CALCULA_CHAVE_FATIAMENTO", "")
 
-LISTAS = {"rolos", "produtos", "registros", "despesas", "impressoras"}
+LISTAS = {"rolos", "produtos", "registros", "movimentos", "despesas", "impressoras"}
 OBJETOS = {"negocio", "ajustes"}
 COLECOES = LISTAS | OBJETOS
 
