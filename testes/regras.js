@@ -335,6 +335,72 @@ teste("fatiado: nome da cor", () => {
   igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);
 });
 
+// ------------------------------------------------------------------ Criar
+
+teste("criar: um nome por linha, sem linha vazia nem espaço sobrando", () => {
+  const r = Criar.lerLista("  Ana \r\n\n\tJoão   Pedro\u200b\nAna\n   \n");
+  igual(r.nomes, ["Ana", "João Pedro", "Ana"]); igual(r.repetidos, ["Ana"]);
+  igual(["", "  \n \r\n", null].map((t) => Criar.lerLista(t).nomes), [[], [], []]);
+});
+teste("criar: acento digitado em dois pedaços vira uma letra só", () => {
+  igual(Criar.lerLista("Joa\u0303o").nomes, ["João"]);
+});
+teste("criar: nome comprido demais e lista grande demais ficam de fora, com aviso", () => {
+  const r = Criar.lerLista("x".repeat(41) + "\n" + Array.from({ length: 103 }, (_, i) => `n${i}`).join("\n"));
+  igual([r.nomes.length, r.longos.length, r.cortados], [100, 1, 3]);
+});
+teste("criar: arquivo com nome que o Windows aceita, sem um apagar o outro", () => {
+  igual(Criar.nomesDeArquivo(["Conceição", "Ana", "ANA", "A/B", "A:B", "Jr.", "???", "CON", 'a"b<c>|*']), [
+    "Chaveiro - Conceição.3mf", "Chaveiro - Ana.3mf", "Chaveiro - ANA (2).3mf", "Chaveiro - A-B.3mf", "Chaveiro - A-B (2).3mf",
+    "Chaveiro - Jr.3mf", "Chaveiro - -.3mf", "Chaveiro - CON.3mf", "Chaveiro - a-b-c-.3mf"]);
+  igual(Criar.nomesDeArquivo(["Ana", "Ana (2)", "Ana"]).length, new Set(Criar.nomesDeArquivo(["Ana", "Ana (2)", "Ana"])).size);
+});
+teste("criar: limite de letra fina por bico, e o ajuste da pessoa vale mais", () => {
+  const f = { traco: 0.6, vao: 1, altura: 10, largura: 50 };
+  igual([Criar.limite("0.4"), Criar.limite("0.2"), Criar.limite("0.4", { "0.4": "0,6" }), Criar.limite("0.4", { "0.4": "" })], [0.84, 0.44, 0.6, 0.84]);
+  igual(Criar.letraFina(f, 0.84), { traco: true, vao: false, altura: 14, largura: 70 });
+  igual([Criar.letraFina(f, 0.44), Criar.letraFina(f, 0.6)], [null, null]);
+});
+teste("criar: medida vazia volta ao padrão e medida absurda fica na faixa", () => {
+  const m = Criar.medidas({ altura: "", larguraMax: "9999", base: "1,6", furo: -3 });
+  igual([m.altura, m.larguraMax, m.base, m.furo], [12, 170, 1.6, 2]);
+});
+
+const QUADRO = (x, y, l, a) => [[x, y], [x + l, y], [x + l, y + a], [x, y + a]];
+teste("criar: quadro com dois furos vira malha fechada, com o volume certo", () => {
+  const g = [{ fora: QUADRO(0, 0, 10, 6), furos: [QUADRO(1, 1, 2, 2).reverse(), QUADRO(6, 2, 3, 3).reverse()] }];
+  const c = Forma.conferir(Forma.extrudar(g, 1, 3));
+  igual([c.ok, c.abertas, c.repetidas, c.vazios], [true, 0, 0, 0]); perto(c.volume, (60 - 4 - 9) * 2);
+  igual([c.min, c.max], [[0, 0, 1], [10, 6, 3]]);
+});
+teste("criar: malha com triângulo faltando ou virado é recusada", () => {
+  const m = Forma.extrudar([{ fora: QUADRO(0, 0, 4, 4), furos: [] }], 0, 1);
+  igual(Forma.conferir({ v: m.v, t: m.t.slice(1) }).ok, false);
+  igual(Forma.conferir({ v: m.v, t: [[...m.t[0]].reverse(), ...m.t.slice(1)] }).ok, false);
+  igual(Forma.conferir({ v: [], t: [] }).ok, false);
+});
+teste("criar: contorno sai da grade na medida certa, com o furo separado", () => {
+  const l = 60, v = new Float32Array(l * l);
+  for (let y = 0; y < l; y++) for (let x = 0; x < l; x++) {
+    const d = Math.hypot(x + 0.5 - 30, y + 0.5 - 30);
+    v[y * l + x] = Math.min(1, Math.max(0, 20.5 - d)) * Math.min(1, Math.max(0, d - 9.5));
+  }
+  const g = Forma.areas(Forma.contornos({ l, a: l, v }, 0.1));
+  igual([g.length, g[0].furos.length], [1, 1]);
+  const erro = Math.abs(Forma.area(g[0].fora) - Math.PI * 4) + Math.abs(-Forma.area(g[0].furos[0]) - Math.PI);
+  if (erro > 0.03) throw new Error(`área errou ${erro}`);
+});
+teste("criar: mede o traço, o vão, e não confunde quina com traço fino", () => {
+  const f = Forma.medir([{ fora: QUADRO(0, 0, 0.6, 8), furos: [] }, { fora: QUADRO(1.1, 0, 3, 8), furos: [] }]);
+  perto(f.traco, 0.6); perto(f.vao, 0.5);
+  igual([f.finos(0.55).length > 0, f.finos(0.4).length], [true, 0]);
+  const triangulo = Forma.medir([{ fora: [[0, 0], [10, 0], [5, 8]], furos: [] }]);
+  if (triangulo.traco < 1) throw new Error(`quina virou traço de ${triangulo.traco}`);
+});
+teste("criar: soma de verificação do zip", () => {
+  igual(Arquivo3D.crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);

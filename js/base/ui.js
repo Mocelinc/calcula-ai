@@ -15,6 +15,7 @@
      UI.Calculos      calculos/tela.js           tela Para confirmar
      UI.Painel        resultados/painel.js       tela Painel
      UI.Despesas      resultados/despesas.js     tela Despesas
+     UI.Criar         criar/tela.js             tela Criar
      UI.Settings      ajustes/tela.js            tela Ajustes e backup
      UI.Printers      ajustes/impressoras.js     tela Impressoras
 
@@ -237,6 +238,7 @@ const UI = (() => {
     UI.Imprimi.bind();
     UI.Despesas.bind();
     UI.Painel.bind();
+    UI.Criar.bind();
     UI.MaterialRows.bind();
     UI.Result.bind();
     UI.Settings.bind();

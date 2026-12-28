@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="css/calc.css" />
 <link rel="stylesheet" href="css/lists.css" />
 <link rel="stylesheet" href="css/operacao.css" />
+<link rel="stylesheet" href="css/criar.css" />
 <link rel="stylesheet" href="css/utils.css" />
 <link rel="stylesheet" href="css/mobile.css" />
 </head>
@@ -53,6 +54,9 @@
     </button>
     <button type="button" class="nav-item nav-secundario" data-view="despesas">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas
+    </button>
+    <button type="button" class="nav-item nav-secundario" data-view="criar">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13l5 4-5 4H3z M6 11h2v2H6z M11 12h4"/></svg> Criar
     </button>
 
     <span class="nav-grupo">Cadastros</span>
@@ -373,6 +377,104 @@
   </section>
 
   <!-- ---------------------------------------------------------------- -->
+  <!-- TELA: CRIAR                                                      -->
+  <!-- ---------------------------------------------------------------- -->
+  <section class="view view-list" id="view-criar" hidden>
+    <header class="view-header">
+      <div>
+        <h2>Criar</h2>
+        <p class="hint">Chaveiro com nome: cole a lista e baixe um arquivo para cada um, com a placa e o nome em cores separadas.</p>
+      </div>
+      <button type="button" id="btnCriarTodos" class="btn btn-primary" disabled>Baixar o arquivo</button>
+    </header>
+
+    <div class="criar-grade">
+      <div class="card criar-form">
+        <div class="field">
+          <label for="criarLista">Nomes, um por linha</label>
+          <textarea id="criarLista" spellcheck="false" autocomplete="off" placeholder="Ana&#10;João Pedro&#10;Conceição"></textarea>
+        </div>
+        <div>
+          <span class="label-como">Letra</span>
+          <div class="chip-row" id="criarFonte" role="group" aria-label="Letra">
+            <button type="button" class="chip is-active" data-valor="reta" aria-pressed="true">Reta</button>
+            <button type="button" class="chip" data-valor="redonda" aria-pressed="false">Redonda</button>
+            <button type="button" class="chip" data-valor="cursiva" aria-pressed="false">Cursiva</button>
+          </div>
+        </div>
+        <div>
+          <span class="label-como">Bico da impressora</span>
+          <div class="chip-row" id="criarBico" role="group" aria-label="Bico da impressora">
+            <button type="button" class="chip is-active" data-valor="0.4" aria-pressed="true">0.4</button>
+            <button type="button" class="chip" data-valor="0.2" aria-pressed="false">0.2</button>
+          </div>
+        </div>
+        <div class="field-row two-col">
+          <div class="field">
+            <label for="criarAltura">Altura da letra</label>
+            <div class="input-unidade"><input type="number" id="criarAltura" step="0.5" inputmode="decimal" /><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="criarLargura">Largura máxima</label>
+            <div class="input-unidade"><input type="number" id="criarLargura" step="1" inputmode="decimal" /><span>mm</span></div>
+          </div>
+        </div>
+        <div class="field-row two-col">
+          <div class="field">
+            <label for="criarCorPlaca">Cor da placa</label>
+            <input type="color" id="criarCorPlaca" value="#1f3a5f" />
+          </div>
+          <div class="field">
+            <label for="criarCorNome">Cor do nome</label>
+            <input type="color" id="criarCorNome" value="#ffffff" />
+          </div>
+        </div>
+        <p class="hint">As cores aqui são só da prévia. No Bambu Studio, a placa usa o filamento 1 e o nome, o filamento 2.</p>
+        <details>
+          <summary>Espessura, furo e limite de letra fina</summary>
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="criarBase">Espessura da placa</label>
+              <div class="input-unidade"><input type="number" id="criarBase" step="0.1" inputmode="decimal" /><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="criarRelevo">Altura do relevo</label>
+              <div class="input-unidade"><input type="number" id="criarRelevo" step="0.1" inputmode="decimal" /><span>mm</span></div>
+            </div>
+          </div>
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="criarContorno">Sobra em volta</label>
+              <div class="input-unidade"><input type="number" id="criarContorno" step="0.1" inputmode="decimal" /><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="criarFuro">Furo da argola</label>
+              <div class="input-unidade"><input type="number" id="criarFuro" step="0.1" inputmode="decimal" /><span>mm</span></div>
+            </div>
+          </div>
+          <div class="field-row two-col">
+            <div class="field">
+              <label for="criarLimite04">Mínimo no bico 0.4</label>
+              <div class="input-unidade"><input type="number" id="criarLimite04" step="0.01" inputmode="decimal" /><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="criarLimite02">Mínimo no bico 0.2</label>
+              <div class="input-unidade"><input type="number" id="criarLimite02" step="0.01" inputmode="decimal" /><span>mm</span></div>
+            </div>
+          </div>
+          <p class="hint">Traço ou vão menor que o mínimo aparece em vermelho na prévia. O ponto de partida são duas linhas do bico.</p>
+        </details>
+      </div>
+
+      <div>
+        <p class="criar-notas" id="criarNotas" role="status" hidden></p>
+        <div class="criar-pecas" id="criarPecas"></div>
+        <p class="vazio" id="criarVazio">Escreva ou cole os nomes. Cada linha vira um chaveiro e aparece aqui.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------------- -->
   <!-- TELA: MAIS (só aparece no celular)                               -->
   <!-- ---------------------------------------------------------------- -->
   <section class="view view-list" id="view-mais" hidden>
@@ -385,6 +487,7 @@
     <div class="menu-grande">
       <button type="button" class="menu-item nav-item" data-view="calculos" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M9 8h6M9 12h3 M9 17l2 2 5-5"/></svg> Para confirmar <span class="nav-conta"></span></button>
       <button type="button" class="menu-item nav-item" data-view="despesas"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas</button>
+      <button type="button" class="menu-item nav-item" data-view="criar"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13l5 4-5 4H3z M6 11h2v2H6z M11 12h4"/></svg> Criar</button>
       <button type="button" class="menu-item nav-item" data-view="produtos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos</button>
       <button type="button" class="menu-item nav-item" data-view="printers"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras</button>
       <button type="button" class="menu-item nav-item" data-view="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1 M15 4v4M9 10v4M17 16v4"/></svg> Ajustes</button>
@@ -1183,6 +1286,10 @@
 <script src="js/modulos/impressoes/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
 <script src="js/modulos/calculos/regras.js" defer></script>
+<script src="js/modulos/criar/regras.js" defer></script>
+<script src="js/modulos/criar/forma.js" defer></script>
+<script src="js/modulos/criar/arquivo.js" defer></script>
+<script src="js/modulos/criar/chaveiro.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
 <script src="js/modulos/calculadora/materiais.js" defer></script>
 <script src="js/modulos/calculadora/resultado.js" defer></script>
@@ -1194,6 +1301,7 @@
 <script src="js/modulos/calculos/tela.js" defer></script>
 <script src="js/modulos/resultados/painel.js" defer></script>
 <script src="js/modulos/resultados/despesas.js" defer></script>
+<script src="js/modulos/criar/tela.js" defer></script>
 <script src="js/modulos/ajustes/tela.js" defer></script>
 <script src="js/modulos/ajustes/impressoras.js" defer></script>
 <script src="js/main.js" defer></script>
