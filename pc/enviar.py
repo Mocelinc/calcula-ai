@@ -100,10 +100,12 @@ def cor(v):
 
 
 def em_portugues(erro):
-    """O aviso aparece no app. Este e o unico do Bambu que tem conserto simples."""
+    """O aviso aparece no app, entao diz o que fazer."""
     if "Invalid parameter value" in erro:
         return ("o Bambu nao aceita uma configuracao deste arquivo (costuma ser preenchimento de 100% com padrao "
                 "de grade). Abra no Bambu Studio, fatie e salve de novo")
+    if "Failed slicing the model" in erro:
+        return "o Bambu nao conseguiu fatiar este arquivo. Abra no Bambu Studio, fatie todas as mesas e veja o aviso dele"
     return erro
 
 

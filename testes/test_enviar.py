@@ -287,7 +287,10 @@ class CasosDificeis(Base):
     def test_recusa_do_bambu_vira_instrucao(self):
         self.salvar("A", "FINAL - a.3mf", resultado(mesas=[], erros=["codigo 1 Invalid parameter value(s) included"]))
         self.passada()
-        self.assertIn("Abra no Bambu Studio", self.recebidos[0]["erros"][0])
+        self.salvar("B", "FINAL - b.3mf", resultado(mesas=[], erros=["codigo 2 Failed slicing the model. Please"]))
+        self.passada()
+        for c in self.recebidos:
+            self.assertIn("Abra no Bambu Studio", c["erros"][0])
 
     def test_mesa_sem_numero_nao_vira_calculo_pela_metade(self):
         self.salvar("A", "FINAL - a.3mf", resultado(mesa(1), mesa(2, segundos=0.0)))
