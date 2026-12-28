@@ -45,5 +45,8 @@ const Formato = (() => {
   /** "1 peça", "2 peças". */
   function plural(n, palavra) { return `${n} ${palavra}${n === 1 ? "" : "s"}`; }
 
-  return { moeda, gramas, gramasInteiras, quilos, pct, tempo, diaMes, diaMesAno, plural };
+  /** Para comparar nomes digitados: "Água" e "agua" são a mesma coisa. */
+  function semAcento(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+
+  return { moeda, gramas, gramasInteiras, quilos, pct, tempo, diaMes, diaMesAno, plural, semAcento };
 })();

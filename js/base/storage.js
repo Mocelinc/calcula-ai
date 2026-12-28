@@ -17,6 +17,7 @@ const Storage = (() => {
     ROLOS: PREFIX + "rolos",
     PRODUTOS: PREFIX + "produtos",
     REGISTROS: PREFIX + "registros",
+    MOVIMENTOS: PREFIX + "movimentos",
     DESPESAS: PREFIX + "despesas",
     NEGOCIO: PREFIX + "negocio",
     SYNC: PREFIX + "sync",               // marcas de hora das versões antigas do app
@@ -36,6 +37,7 @@ const Storage = (() => {
     [PREFIX + "rolos"]: "rolos",
     [PREFIX + "produtos"]: "produtos",
     [PREFIX + "registros"]: "registros",
+    [PREFIX + "movimentos"]: "movimentos",   // acertos do rolo: balança e "acabou"
     [PREFIX + "despesas"]: "despesas",
     [PREFIX + "negocio"]: "negocio",
     [PREFIX + "machineProfiles"]: "impressoras",
@@ -208,7 +210,7 @@ const Storage = (() => {
     if (nome === "impressoras") return DEFAULT_MACHINE_PROFILES;
     if (nome !== "rolos") return [];
     const usados = new Set(getRegistros().flatMap((r) =>
-      (r.filamentos || []).map((f) => f.roloId).concat(r.roloId || [])));
+      (r.filamentos || []).map((f) => f.roloId).concat(r.roloId || [])).concat(getMovimentos().map((m) => m.roloId)));
     return DEFAULT_MATERIAL_PROFILES.map(_comoRolo).filter((r) => !usados.has(r.id));
   }
 
@@ -275,8 +277,8 @@ const Storage = (() => {
 
     const trouxe = [];
     let falhou = false;
-    // Registros antes dos rolos: é por eles que se sabe se um rolo de exemplo está em uso.
-    for (const nome of Object.values(COLECOES).sort((a, b) => (b === "registros") - (a === "registros"))) {
+    // Os rolos por último: é pelos registros e acertos que se sabe se um rolo de exemplo está em uso.
+    for (const nome of Object.values(COLECOES).sort((a, b) => (a === "rolos") - (b === "rolos"))) {
       try {
         if (await _sincronizarColecao(nome, remoto[nome] || { dados: null, versao: 0, atualizadoEm: 0 })) trouxe.push(nome);
       } catch (err) {
@@ -496,6 +498,7 @@ const Storage = (() => {
     rolos: getRolos,
     produtos: getProdutos,
     registros: getRegistros,
+    movimentos: getMovimentos,
     despesas: getDespesas,
     impressoras: getMachineProfiles,
   };
@@ -560,6 +563,8 @@ const Storage = (() => {
   function getProdutos() { return _lista(KEYS.PRODUTOS); }
 
   function getRegistros() { return _lista(KEYS.REGISTROS); }
+
+  function getMovimentos() { return _lista(KEYS.MOVIMENTOS); }
 
   function getDespesas() { return _lista(KEYS.DESPESAS); }
 
@@ -661,6 +666,7 @@ const Storage = (() => {
     getRolos,
     getProdutos,
     getRegistros,
+    getMovimentos,
     getDespesas,
     getNegocio,
     saveNegocio,

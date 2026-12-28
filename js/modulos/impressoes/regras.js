@@ -4,6 +4,10 @@
    Puro: sem DOM e sem storage. O registro consome gramas de um ou mais
    rolos, o rolo define o custo por grama, e esse custo volta para o produto
    e para o fechamento do período.
+
+   Tipos de registro: "venda", "pessoal", "guardado" (pronta, ainda não
+   vendida) e "falha". Registro com desfeitoEm não vale em conta nenhuma: fica
+   só para o histórico do rolo.
    ========================================================================= */
 
 const Impressoes = (() => {
@@ -19,8 +23,14 @@ const Impressoes = (() => {
     return [];
   }
 
+  /** O registro entra nas contas? O que foi desfeito, não. */
+  function vale(reg) { return !reg.desfeitoEm; }
+
   /** Gramas que um registro tirou de um rolo, já contando a quantidade. */
-  function gramasDoRolo(reg, roloId) {
+  function gramasDoRolo(reg, roloId) { return vale(reg) ? gramasLancadas(reg, roloId) : 0; }
+
+  /** O mesmo, mas também para registro desfeito: é o que o extrato mostra. */
+  function gramasLancadas(reg, roloId) {
     const qtd = Contas.quantidade(reg);
     return filamentosDe(reg)
       .filter((f) => f.roloId === roloId)
@@ -40,7 +50,9 @@ const Impressoes = (() => {
 
     const pesoUnitG = fils.reduce((s, f) => s + Contas.num(f.pesoUnitG), 0);
     const pesoTotalG = pesoUnitG * qtd;
-    const custoMaterialUnit = fils.reduce((s, f) => s + Contas.num(f.pesoUnitG) * Filamentos.custoPorGrama(mapa.get(f.roloId)), 0);
+    // O custo do dia fica guardado no registro. Sem ele, vale o do rolo hoje.
+    const custoG = (f) => (f.custoG === undefined ? Filamentos.custoPorGrama(mapa.get(f.roloId)) : Contas.num(f.custoG));
+    const custoMaterialUnit = fils.reduce((s, f) => s + Contas.num(f.pesoUnitG) * custoG(f), 0);
     const custoMaterialTotal = custoMaterialUnit * qtd;
 
     // Custo unitário cheio: o que veio da calculadora quando o produto foi
@@ -62,11 +74,74 @@ const Impressoes = (() => {
   /** Custo médio de um produto, pela média dos registros já feitos. */
   function custoMedioDoProduto(produtoId, registros, rolos) {
     const mapa = Filamentos.mapaDeRolos(rolos);
-    const usos = (registros || []).filter((r) => r.produtoId === produtoId);
+    const usos = (registros || []).filter((r) => r.produtoId === produtoId && vale(r) && r.tipo !== "falha");
     if (!usos.length) return 0;
     const soma = usos.reduce((s, reg) => s + totaisDoRegistro(reg, mapa).custoUnit, 0);
     return soma / usos.length;
   }
 
-  return { filamentosDe, gramasDoRolo, totaisDoRegistro, custoMedioDoProduto };
+  /**
+   * Custo que vale hoje para o produto. Se você corrigiu o custo, ou ele veio
+   * de uma peça fatiada, é esse; senão, a média das impressões já feitas.
+   */
+  function custoDoProduto(p, registros, rolos) {
+    const doCadastro = Contas.num(p.custoMedio);
+    if (doCadastro && (p.custoDesde || p.tempoMin)) return doCadastro;
+    return custoMedioDoProduto(p.id, registros, rolos) || doCadastro;
+  }
+
+  /**
+   * Guarda em cada filamento o custo por grama do dia. Linha que já tinha o
+   * mesmo rolo fica com o custo antigo: corrigir as gramas não reescreve o preço.
+   * @param {Array} [antes] filamentos do registro antes da edição
+   */
+  function congelarCusto(filamentos, rolos, antes) {
+    const mapa = Filamentos.mapaDeRolos(rolos);
+    return filamentos.map((f) => {
+      const velho = (antes || []).find((a) => a.roloId === f.roloId && a.custoG !== undefined);
+      if (velho) return { ...f, custoG: velho.custoG };
+      return mapa.has(f.roloId) ? { ...f, custoG: Filamentos.custoPorGrama(mapa.get(f.roloId)) } : f;
+    });
+  }
+
+  /**
+   * Quanto cada peça do produto gasta, por rolo: do cadastro, se ele veio
+   * fatiado, ou da última impressão que deu certo.
+   * @returns {Array<{roloId, pesoUnitG}>} vazio quando ninguém sabe
+   */
+  function receita(p, registros) {
+    const limpa = (lista) => lista.map((f) => ({ roloId: f.roloId, pesoUnitG: Contas.num(f.pesoUnitG) })).filter((f) => f.pesoUnitG > 0);
+    if (Array.isArray(p.filamentos) && p.filamentos.length) return limpa(p.filamentos);
+    const ultima = (registros || [])
+      .filter((r) => r.produtoId === p.id && vale(r) && r.tipo !== "falha" && filamentosDe(r).length)
+      .reduce((a, r) => (!a || (r.data || "") >= (a.data || "") ? r : a), null);
+    if (ultima) return limpa(filamentosDe(ultima));
+    return p.pesoG > 0 ? [{ roloId: "", pesoUnitG: Contas.num(p.pesoG) }] : [];
+  }
+
+  /**
+   * O registro que o botão "Imprimi" grava. As gramas são as da mesa inteira.
+   * Falha vira um registro só, com o que saiu do rolo até parar.
+   * @param {Object} o {produto, data, destino, pecas, linhas: [{roloId, gramas}],
+   *                    custoUnit, precoUnit, cliente, pago, parte (0 a 1), motivo}
+   */
+  function montar(o, rolos) {
+    const falhou = o.destino === "falha";
+    const pecas = Math.max(1, Math.round(Contas.num(o.pecas)));
+    const divide = falhou ? 1 : pecas;
+    const filamentos = congelarCusto(o.linhas.filter((l) => l.roloId && Contas.num(l.gramas) > 0)
+      .map((l) => ({ roloId: l.roloId, pesoUnitG: Contas.num(l.gramas) / divide })), rolos);
+    const venda = o.destino === "venda";
+    return {
+      data: o.data, tipo: o.destino, cliente: venda ? o.cliente || "" : "",
+      produtoId: o.produto.id, produtoNome: o.produto.nome, filamentos, qtd: divide,
+      custoUnit: Math.round(Contas.num(o.custoUnit) * (falhou ? pecas * o.parte : 1) * 100) / 100,
+      precoUnit: venda ? Math.max(0, Contas.num(o.precoUnit)) : 0,
+      statusPagamento: venda ? (o.pago ? "pago" : "pendente") : o.destino === "guardado" ? "pendente" : "pago",
+      ...(falhou ? { pecas, parte: o.parte, motivo: o.motivo || "" } : {}),
+    };
+  }
+
+  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, custoMedioDoProduto,
+           custoDoProduto, congelarCusto, receita, montar };
 })();

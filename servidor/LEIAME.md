@@ -112,8 +112,8 @@ Ajustes: ele vale para todos.
 
 ## Como a sincronização pensa
 
-São sete coleções: rolos, produtos, registros, despesas, impressoras, ajustes e
-negócio. Cada uma viaja inteira, com um número de versão que só o servidor aumenta.
+São oito coleções: rolos, produtos, registros, movimentos (os acertos de saldo
+dos rolos), despesas, impressoras, ajustes e negócio. Cada uma viaja inteira, com um número de versão que só o servidor aumenta.
 
 1. O aparelho manda a coleção dizendo de qual versão partiu.
 2. Se o servidor ainda está nessa versão, grava e aumenta o número.

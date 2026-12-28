@@ -47,7 +47,7 @@ const Calculos = (() => {
     verde: [40, 150, 70], azul: [35, 90, 200], roxo: [115, 60, 165], rosa: [240, 130, 175],
     marrom: [115, 70, 40], bege: [225, 205, 170],
   };
-  const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const semAcento = Formato.semAcento;
 
   /** Nome da cor mais parecida com um #RRGGBB. */
   function nomeDaCor(hex) {
