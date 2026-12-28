@@ -1,5 +1,15 @@
 # Melhorias de interface e foto do produto
 
+> **Registro histórico.** Este documento conta como foi a revisão de interface
+> feita antes da reorganização da pasta `js/`. As mudanças descritas aqui **já
+> foram aplicadas** e fazem parte da `main`. Onde o texto diz que nada foi
+> commitado, que falta testar ou que há próximos passos, ele fala daquele
+> momento, não de hoje.
+>
+> Os caminhos de arquivo (`js/ui/...`, `js/storage.js` e outros), os comandos e
+> os nomes de branch também são os da época. Para saber como o projeto está
+> agora, veja o [`CLAUDE.md`](../CLAUDE.md) e o [`DESIGN.md`](DESIGN.md).
+
 Registro do que foi feito na revisão de interface do Calcula.AI (foco no
 navegador do PC), para outra conversa aplicar, conferir ou continuar.
 

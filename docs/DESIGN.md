@@ -25,7 +25,8 @@ Arquivo novo precisa ser declarado no `index.html`, e a ordem importa.
 
 Nenhuma cor é escrita direto no CSS. **Toda cor sai de uma variável** definida
 em `css/themes.css`, e cada tema redefine o mesmo conjunto. Hex solto quebra
-sete dos oito temas.
+sete dos oito temas. A única exceção é o preto transparente que escurece a
+página atrás das janelas.
 
 | Temas escuros | Temas claros |
 | --- | --- |
@@ -61,18 +62,18 @@ decoração. Nunca use `--danger` só porque "ficou bonito em vermelho".
 
 ## Onde mexer
 
-| Para mudar | Abra | Linhas |
+| Para mudar | Abra | Linhas (cerca de) |
 | --- | --- | --- |
-| Paletas dos 8 temas | `css/themes.css` | 175 |
-| Reset, corpo da página | `css/base.css` | 30 |
-| Barra lateral, marca, seletor de tema, área de conteúdo | `css/layout.css` | 184 |
-| Card, botão, campo de formulário, dica | `css/components.css` | 120 |
-| Tela da calculadora e painel de resultados | `css/calc.css` | 288 |
-| Telas de lista (impressoras) e de ajustes | `css/lists.css` | 68 |
-| Tabelas, selos, estoque, janelas, painel | `css/operacao.css` | 301 |
-| Ajustes finos que precisam vir por último | `css/utils.css` | 62 |
-| **Tudo que muda no celular** | `css/mobile.css` | 157 |
-| Marcação de todas as telas | `index.html` | ~700 |
+| Paletas dos 8 temas | `css/themes.css` | 180 |
+| Reset, corpo da página, escala de texto e cantos | `css/base.css` | 55 |
+| Barra lateral, marca, seletor de tema, área de conteúdo | `css/layout.css` | 200 |
+| Card, botão, campo de formulário, dica, ícone, aviso curto | `css/components.css` | 190 |
+| Tela da calculadora e painel de resultados | `css/calc.css` | 190 |
+| Grade das telas de lista (estoque e impressoras) e de ajustes | `css/lists.css` | 65 |
+| Tabelas, selos, cartões, filtros, fotos, janelas, painel | `css/operacao.css` | 435 |
+| Ajustes finos que precisam vir por último | `css/utils.css` | 60 |
+| **Tudo que muda no celular** | `css/mobile.css` | 160 |
+| Marcação de todas as telas | `index.html` | 945 |
 
 A ordem de carregamento no `index.html` é a da tabela, de cima para baixo.
 Mudar a ordem quebra a cascata.
@@ -86,10 +87,10 @@ Mudar a ordem quebra a cascata.
 | Painel | `view-painel` | Fechamento do período: faturamento, despesas, resultado |
 | Calculadora | `view-calc` | Duas colunas: entradas à esquerda, resultado à direita |
 | Vendas | `view-vendas` | Tabela de impressões, com filtros e faixa de resumo |
-| Estoque | `view-filaments` | Um cartão por rolo, com barra de nível |
-| Despesas | `view-despesas` | Tabela de gastos por categoria |
+| Estoque | `view-filaments` | Um cartão por rolo, só de leitura, com barra de nível |
+| Despesas | `view-despesas` | Tabela de gastos, com filtro de período e de categoria |
 | Produtos | `view-produtos` | Tabela de produtos com preço, custo e margem |
-| Impressoras | `view-printers` | Cartões de máquina com campos soltos |
+| Impressoras | `view-printers` | Um cartão por máquina, só de leitura; editar abre a janela |
 | Ajustes | `view-settings` | Grade de cards de configuração |
 | Mais | `view-mais` | Só no celular: atalhos para os cadastros |
 
@@ -172,15 +173,17 @@ não é cor, então não mora em `themes.css`):
 | `--fs-xl` | 22px | título de tela, destaque |
 | `--fs-hero` | 40px | o preço |
 
-Nada de texto de leitura abaixo de 12px. No celular os campos sobem para 16px
-(abaixo disso o iPhone dá zoom sozinho ao tocar no campo). Números em coluna
-usam `font-variant-numeric: tabular-nums`. Foco do teclado sempre visível
+Nada de texto de leitura abaixo de 12px. Só dois rótulos curtos ficam menores:
+o nome das abas do celular (10px) e o título dos grupos no menu de temas (11px).
+No celular os campos sobem para 16px (abaixo disso o iPhone dá zoom sozinho ao
+tocar no campo), e o preço, o título da tela e os números do resumo encolhem um
+pouco, em `css/mobile.css`. Números em coluna usam
+`font-variant-numeric: tabular-nums`. Foco do teclado sempre visível
 (`:focus-visible`, em `base.css`).
 
-**Se for trocar a fonte:** o CSP não é problema aqui porque o site é servido
-por conta própria, mas lembre que ele precisa **funcionar sem internet** — o
-app é instalável e roda offline. Fonte externa só com fallback de verdade, ou
-baixada junto com o projeto.
+**Se for trocar a fonte:** lembre que o site precisa **funcionar sem
+internet** — o app é instalável e roda offline. Fonte externa só com fallback
+de verdade, ou baixada junto com o projeto.
 
 ---
 
@@ -192,15 +195,18 @@ Arquivos em [`docs/marca/`](marca/), todos em SVG:
 | --- | --- |
 | `calcula-ai-horizontal.svg` | principal, cabeçalho |
 | `calcula-ai-empilhada.svg` | espaço estreito e alto |
+| `calcula-ai-word.svg` | só o nome, sem o símbolo |
 | `calcula-ai-simbolo.svg` | símbolo sozinho, avatar |
 | `calcula-ai-icone.svg` | traço grosso, 16 a 64 px |
 | `calcula-ai-favicon.svg` | cor fixa, para a aba |
 | `calcula-ai-claro.svg` / `-escuro.svg` | cor fixa, para fundo escuro/claro |
 | `calcula-ai-forte.svg` | traço grosso, para gravar em peça 3D |
 
-**Como ela se comporta:** o desenho usa `fill="currentColor"` e herda a cor do
-texto; o losango e o `.AI` são um segundo caminho, pintado com `--primary`.
-Por isso a marca acompanha os 8 temas sem ter 8 versões.
+**Como ela se comporta:** a marca da barra lateral está escrita direto no
+`index.html`. O desenho herda a cor do texto; o losango e o `.AI` são um segundo
+caminho, pintado com `--primary` em `css/layout.css`. Por isso ela acompanha os
+8 temas sem ter 8 versões. Os arquivos soltos usam `currentColor` numa cor só,
+menos os três de cor fixa.
 
 O desenho é geométrico: lados retos, cantos cortados a 45 graus, traço de
 espessura constante, nenhuma curva. Qualquer elemento gráfico novo que quiser
@@ -211,15 +217,20 @@ conversar com ela deve seguir essa regra.
 ## Celular
 
 Ponto de corte em **820px**. Tudo que muda está em `css/mobile.css`, dentro de
-uma media query só — **no desktop esse arquivo não faz absolutamente nada**.
+media queries — **no desktop esse arquivo não faz absolutamente nada**. Um
+segundo corte, em 400px, só aperta a marca e os espaços em telas bem estreitas.
+
+No computador, com a janela em até 1100px, a calculadora e o topo do Painel
+passam a uma coluna. Isso fica em `css/layout.css` e `css/operacao.css`.
 
 O que acontece abaixo de 820px:
 
-- a barra lateral vira **cabeçalho** no topo (marca, novo orçamento, tema);
+- a barra lateral vira **cabeçalho** no topo (marca e seletor de tema);
 - a navegação vira **abas fixas embaixo**, na altura do polegar, com 5 itens:
   Painel, Calculadora, Vendas, Estoque e Mais;
 - os itens marcados com `.nav-secundario` somem das abas e aparecem na tela Mais;
-- toda grade passa a uma coluna;
+- calculadora, formulários, ajustes e topo do Painel passam a uma coluna; as
+  faixas de números (`.resumo-linha` e `.result-stats`) ficam em duas;
 - campos ganham 42px de altura e 16px de fonte;
 - janelas (`.dlg`) abrem como gaveta, coladas na base.
 
@@ -238,8 +249,10 @@ python -m http.server 8080
 Depois abra `http://127.0.0.1:8080/`. Para testar celular, use a emulação de
 375x812 do navegador.
 
-O app guarda tudo no `localStorage` com o prefixo `calculaAI_`. Para começar
-do zero numa tela limpa, apague essas chaves e recarregue.
+O app guarda os dados no `localStorage`, com o prefixo `calculaAI_`, e as fotos
+dos produtos no IndexedDB, no banco `calculaAI_fotos`. Para começar do zero numa
+tela limpa, apague os dados do site no navegador e recarregue. Se houver dados
+seus ali, exporte o backup em Ajustes antes.
 
 ---
 
@@ -253,4 +266,6 @@ do zero numa tela limpa, apague essas chaves e recarregue.
    do cliente. Alvo de toque nunca abaixo de 42px.
 5. **Texto em português do Brasil**, na voz de quem explica, não na de quem
    documenta sistema.
-6. **Arquivo novo entra no `index.html`** na posição certa da cascata.
+6. **Arquivo novo entra no `index.html`** na posição certa da cascata, e também
+   na lista do `sw.js`, subindo a `VERSAO` de lá. Sem isso, o app instalado não
+   recebe a mudança.

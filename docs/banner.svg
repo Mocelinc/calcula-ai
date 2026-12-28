@@ -11,9 +11,9 @@
 
   <g transform="translate(74, 222)">
     <rect width="182" height="34" rx="17" fill="#3d4155"/>
-    <text x="20" y="23" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#50fa7b">100% no navegador</text>
+    <text x="20" y="23" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#50fa7b">roda no navegador</text>
     <rect x="198" width="150" height="34" rx="17" fill="#3d4155"/>
-    <text x="218" y="23" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#8be9fd">sem back-end</text>
+    <text x="218" y="23" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#8be9fd">sem cadastro</text>
     <rect x="364" width="164" height="34" rx="17" fill="#3d4155"/>
     <text x="384" y="23" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#ff79c6">8 temas de cor</text>
   </g>

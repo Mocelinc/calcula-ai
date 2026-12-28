@@ -1,7 +1,7 @@
 /* =========================================================================
-   Calcula.AI — calculator.js
-   Núcleo de regras de negócio: todas as fórmulas de custo e precificação.
-   Módulo puro (sem acesso ao DOM) para facilitar testes e manutenção.
+   Calcula.AI — calculadora/regras.js
+   Todas as fórmulas de custo e preço de uma peça. O custo é calculado aqui
+   e em nenhum outro lugar. Puro: sem DOM e sem storage.
    ========================================================================= */
 
 const Calculator = (() => {
@@ -158,11 +158,5 @@ const Calculator = (() => {
     return resultado >= preco ? resultado : resultado + 5;
   }
 
-  /** Formata um número como moeda brasileira (R$). */
-  function formatarMoeda(valor) {
-    const n = Number.isFinite(valor) ? valor : 0;
-    return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  }
-
-  return { calcular, arredondarPrecoMarketeiro, formatarMoeda };
+  return { calcular, arredondarPrecoMarketeiro };
 })();

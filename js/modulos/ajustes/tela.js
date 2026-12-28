@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/settings.js
+   Calcula.AI — ajustes/tela.js
    Tela Ajustes: aplica os valores salvos (energia, mão de obra, extras e
    markup), mostra a conversa com o servidor, guarda a chave de acesso e
    cuida do backup em .json — exportar e importar.

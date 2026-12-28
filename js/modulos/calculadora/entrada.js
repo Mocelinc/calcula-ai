@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/calc.js
+   Calcula.AI — calculadora/entrada.js
    As entradas da calculadora: tempo (horas e minutos), margem de lucro,
    perda por falha, quantidade, modo de lote e o botão de limpar. Monta o objeto que vai
    para o Calculator; quem exibe o resultado é ui/result.js.
@@ -75,7 +75,7 @@ UI.Calc = (() => {
     const faixa = FAIXAS.find((f) => v < f.ate);
     el.markupSelo.className = `selo ${faixa.selo}`;
     el.markupSelo.textContent = faixa.nome;
-    const ganho = Calculator.formatarMoeda(v / 100);
+    const ganho = Formato.moeda(v / 100);
     el.markupHint.textContent = `Para cada R$ 1,00 de custo, você ganha ${ganho}.`;
   }
 

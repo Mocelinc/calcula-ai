@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/printers.js
+   Calcula.AI — ajustes/impressoras.js
    Tela Impressoras: catálogo de máquinas (consumo, valor de compra e vida
    útil) e o seletor que a calculadora usa. Cartões só de leitura; editar
    abre a janela #dlgImpressora.
@@ -30,7 +30,7 @@ UI.Printers = (() => {
 
   function hint() {
     const m = atual();
-    el.machineHint.textContent = m ? `${m.potenciaW} W · ${Calculator.formatarMoeda(m.valorCompra)}` : "";
+    el.machineHint.textContent = m ? `${m.potenciaW} W · ${Formato.moeda(m.valorCompra)}` : "";
   }
 
   /** A impressora escolhida no seletor da calculadora. */
@@ -39,7 +39,7 @@ UI.Printers = (() => {
   }
 
   function renderList() {
-    const moeda = Calculator.formatarMoeda;
+    const moeda = Formato.moeda;
     el.machineList.innerHTML = perfis.map((p) => {
       const porHora = p.vidaUtilHoras > 0 ? p.valorCompra / p.vidaUtilHoras : 0;
       return `

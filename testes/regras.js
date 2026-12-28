@@ -56,27 +56,47 @@ const ROLO = { id: "r1", pesoInicialG: 1000, custoTotal: 100 };
 const VENDA = { id: "v1", data: "2026-10-10", tipo: "venda", filamentos: [{ roloId: "r1", pesoUnitG: 50 }], qtd: 2, custoUnit: 8, precoUnit: 20, statusPagamento: "pago" };
 
 teste("rolo: saldo é o peso inicial menos o que as impressões gastaram", () => {
-  const e = Negocio.estadoDoRolo(ROLO, [VENDA, { ...VENDA, id: "v2", tipo: "pessoal", qtd: 1 }], {});
+  const e = Filamentos.estadoDoRolo(ROLO, [VENDA, { ...VENDA, id: "v2", tipo: "pessoal", qtd: 1 }], {});
   perto(e.usado, 150); perto(e.restante, 850); igual(e.status, "ok");
 });
 teste("rolo: excluir a impressão devolve o filamento", () => {
-  perto(Negocio.estadoDoRolo(ROLO, [], {}).restante, 1000);
+  perto(Filamentos.estadoDoRolo(ROLO, [], {}).restante, 1000);
 });
 teste("rolo: aviso de estoque baixo no limite escolhido", () => {
-  igual(Negocio.estadoDoRolo(ROLO, [{ ...VENDA, qtd: 16 }], { limiteEstoqueBaixoPct: 20 }).status, "baixo");
-  igual(Negocio.estadoDoRolo(ROLO, [{ ...VENDA, qtd: 15 }], { limiteEstoqueBaixoPct: 20 }).status, "ok");
+  igual(Filamentos.estadoDoRolo(ROLO, [{ ...VENDA, qtd: 16 }], { limiteEstoqueBaixoPct: 20 }).status, "baixo");
+  igual(Filamentos.estadoDoRolo(ROLO, [{ ...VENDA, qtd: 15 }], { limiteEstoqueBaixoPct: 20 }).status, "ok");
 });
 teste("rolo: registro antigo, de um filamento só, ainda conta", () => {
-  perto(Negocio.consumoDoRolo("r1", [{ roloId: "r1", pesoUnitG: 30, qtd: 2 }]), 60);
+  perto(Filamentos.consumoDoRolo("r1", [{ roloId: "r1", pesoUnitG: 30, qtd: 2 }]), 60);
 });
 teste("venda: lucro usa o custo guardado e não muda com o preço do rolo", () => {
-  const antes = Negocio.totaisDoRegistro(VENDA, [ROLO]);
-  const depois = Negocio.totaisDoRegistro(VENDA, [{ ...ROLO, custoTotal: 300 }]);
+  const antes = Impressoes.totaisDoRegistro(VENDA, [ROLO]);
+  const depois = Impressoes.totaisDoRegistro(VENDA, [{ ...ROLO, custoTotal: 300 }]);
   perto(antes.lucro, 24); perto(depois.lucro, 24); perto(antes.margem, 60);
 });
 teste("uso pessoal gasta filamento, mas não vira faturamento", () => {
-  const i = Negocio.indicadores([{ ...VENDA, tipo: "pessoal" }], [], [ROLO], "2026-10-01", "2026-10-31");
+  const i = Resultados.indicadores([{ ...VENDA, tipo: "pessoal" }], [], [ROLO], "2026-10-01", "2026-10-31");
   perto(i.faturamento, 0); perto(i.lucroVendas, 0); perto(i.pessoal.pesoG, 100);
+});
+
+teste("rolo: pede atenção quando o saldo está baixo ou o fim está perto", () => {
+  const e = (cfg) => Filamentos.estadoDoRolo({ ...ROLO, dataCompra: "2026-10-01" }, [VENDA], cfg);
+  igual(e({ limiteEstoqueBaixoPct: 20, alertaTerminoDias: 1 }).pedeAtencao, false);
+  igual(e({ limiteEstoqueBaixoPct: 95, alertaTerminoDias: 1 }).pedeAtencao, true);
+  igual(e({ limiteEstoqueBaixoPct: 20, alertaTerminoDias: 999999 }).pedeAtencao, true);
+  perto(e({}).valorRestante, 90);
+});
+teste("despesa: quantidade vazia vale 1", () => {
+  perto(Resultados.totalDaDespesa({ valorUnit: 12.5, qtd: 3 }), 37.5);
+  perto(Resultados.totalDaDespesa({ valorUnit: 12.5 }), 12.5);
+});
+teste("margem: sobre o preço, e zero quando não há preço", () => {
+  perto(Contas.margem(20, 12), 60); perto(Contas.margem(0, -5), 0);
+});
+teste("formato: quilos, datas e plural", () => {
+  igual([Formato.quilos(1250), Formato.gramas(12.54), Formato.tempo(1.75)], ["1,25 kg", "12,5 g", "1h 45min"]);
+  igual([Formato.diaMes("2026-12-09"), Formato.diaMes(""), Formato.diaMesAno("2026-12-09")], ["09/12", "—", "09/12/26"]);
+  igual([Formato.plural(1, "dia"), Formato.plural(2, "dia")], ["1 dia", "2 dias"]);
 });
 
 // ------------------------------------------------ Juntar dois aparelhos

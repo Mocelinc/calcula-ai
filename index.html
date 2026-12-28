@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Calcula.AI — Calculadora de Custos de Impressão 3D</title>
-<meta name="description" content="Calcula.AI: calculadora profissional de custos e precificação de impressão 3D, 100% local, sem back-end." />
+<meta name="description" content="Calcula.AI: custos, preços, estoque e vendas para quem imprime em 3D." />
 
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="manifest" href="manifest.json" />
@@ -551,7 +551,7 @@
             <input type="number" id="valorKwh" min="0" step="0.001" value="0.945" />
           </div>
         </div>
-        <p class="hint">Tarifa residencial RGE Sul (distribuidora de Frederico Westphalen/RS), vigente a partir de 06/2026. Confira sua conta de luz — impostos variam.</p>
+        <p class="hint">Use a tarifa da sua conta de luz, já com os impostos.</p>
       </fieldset>
 
       <fieldset class="card">
@@ -922,23 +922,27 @@
   </form>
 </dialog>
 
-<script src="js/sincronia.js" defer></script>
-<script src="js/storage.js" defer></script>
-<script src="js/theme.js" defer></script>
-<script src="js/calculator.js" defer></script>
-<script src="js/negocio.js" defer></script>
-<script src="js/ui/core.js" defer></script>
-<script src="js/ui/printers.js" defer></script>
-<script src="js/ui/rolos.js" defer></script>
-<script src="js/ui/produtos.js" defer></script>
-<script src="js/ui/vendas.js" defer></script>
-<script src="js/ui/despesas.js" defer></script>
-<script src="js/ui/painel.js" defer></script>
-<script src="js/ui/material-rows.js" defer></script>
-<script src="js/ui/calc.js" defer></script>
-<script src="js/ui/result.js" defer></script>
-<script src="js/ui/settings.js" defer></script>
+<script src="js/base/contas.js" defer></script>
+<script src="js/base/formato.js" defer></script>
+<script src="js/base/sincronia.js" defer></script>
+<script src="js/base/storage.js" defer></script>
+<script src="js/base/theme.js" defer></script>
+<script src="js/base/ui.js" defer></script>
+<script src="js/modulos/calculadora/regras.js" defer></script>
+<script src="js/modulos/filamentos/regras.js" defer></script>
+<script src="js/modulos/impressoes/regras.js" defer></script>
+<script src="js/modulos/resultados/regras.js" defer></script>
+<script src="js/modulos/calculadora/entrada.js" defer></script>
+<script src="js/modulos/calculadora/materiais.js" defer></script>
+<script src="js/modulos/calculadora/resultado.js" defer></script>
+<script src="js/modulos/filamentos/tela.js" defer></script>
+<script src="js/modulos/impressoes/tela.js" defer></script>
+<script src="js/modulos/produtos/tela.js" defer></script>
+<script src="js/modulos/resultados/painel.js" defer></script>
+<script src="js/modulos/resultados/despesas.js" defer></script>
+<script src="js/modulos/ajustes/tela.js" defer></script>
+<script src="js/modulos/ajustes/impressoras.js" defer></script>
 <script src="js/main.js" defer></script>
-<script src="js/toolkit.js" defer></script>
+<script src="js/base/toolkit.js" defer></script>
 </body>
 </html>
