@@ -1,7 +1,7 @@
 {
   "name": "Calcula.AI — custos de impressão 3D",
   "short_name": "Calcula.AI",
-  "description": "Calculadora de custos e precificação para impressão 3D. Roda no navegador, sem conta e sem servidor.",
+  "description": "Custos, preços, estoque e vendas para quem imprime em 3D.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

@@ -39,7 +39,7 @@ const ThemeManager = (() => {
     renderTrigger(theme);
     markActive(theme.id);
 
-    // Avisa outros módulos (o gráfico repinta as fatias com as novas cores).
+    // Avisa outros módulos (a barra do celular acompanha a cor do tema).
     document.dispatchEvent(new CustomEvent("calculaai:themechange", { detail: { theme: theme.id } }));
   }
 
