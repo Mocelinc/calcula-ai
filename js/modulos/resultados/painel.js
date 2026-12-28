@@ -1,8 +1,8 @@
 /* =========================================================================
    Calcula.AI — resultados/painel.js
    Tela Painel: o fechamento do período. Pega os registros de impressão e
-   as despesas, passa por Resultados e mostra o que entrou, o que saiu e o
-   que sobrou. Primeiro o que pede ação (estoque acabando, dinheiro a
+   as despesas, passa por Resultados e mostra o lucro e o caixa, cada um com
+   a sua conta. Primeiro o que pede ação (estoque acabando, dinheiro a
    receber); a contabilidade fina fica recolhida logo abaixo.
    Público: UI.Painel.{ load, bind, atualizar }
    ========================================================================= */
@@ -35,19 +35,24 @@ UI.Painel = (() => {
     const registros = Storage.getRegistros().filter(Impressoes.vale);
     const despesas = Storage.getDespesas();
     const rolos = UI.Rolos.lista();
-    const ind = Resultados.indicadores(registros, despesas, rolos, de(), ate());
+    const impressoras = Storage.getMachineProfiles();
+    const c = Resultados.comparativo(registros, despesas, rolos, de(), ate(), impressoras);
+    const ind = c.atual;
 
-    destaques(ind, Resultados.comparativo(registros, despesas, rolos, de(), ate()));
-    conta(ind);
+    destaques(ind, c);
+    lucro(ind);
+    caixa(ind);
     atencao(registros, rolos);
-    comparativo(registros, despesas, rolos);
+    comparativo(c);
     conferencia(ind);
     pessoal(ind);
     categorias(despesas);
     ranking(registros, rolos);
     estoque(rolos);
-    mensal(registros, despesas, rolos);
+    mensal(Resultados.resumoMensal(registros, despesas, rolos, de(), ate(), impressoras));
   }
+
+  function cor(valor) { return valor < 0 ? "ruim" : "boa"; }
 
   /** Uma linha "rótulo à esquerda, número à direita". */
   function preencherLinhas(alvo, itens) {
@@ -72,8 +77,7 @@ UI.Painel = (() => {
   }
 
   /** Período anterior de mesma duração, como na planilha. */
-  function comparativo(registros, despesas, rolos) {
-    const c = Resultados.comparativo(registros, despesas, rolos, de(), ate());
+  function comparativo(c) {
     if (!c.anterior) {
       $("painelComparativo").innerHTML = '<li class="nota">Escolha um período com data inicial e final para comparar.</li>';
       return;
@@ -84,9 +88,9 @@ UI.Painel = (() => {
     ];
     preencherLinhas("painelComparativo", [
       item("Faturamento", "faturamento"),
-      item("Despesas", "totalDespesas", true),
-      item("Lucro das vendas", "lucroVendas"),
-      item("Resultado líquido", "resultadoLiquido"),
+      item("Lucro do período", "lucroPeriodo"),
+      item("Despesas pagas", "totalDespesas", true),
+      item("Caixa do período", "caixa"),
     ]);
   }
 
@@ -126,11 +130,10 @@ UI.Painel = (() => {
     ]);
   }
 
-  function mensal(registros, despesas, rolos) {
-    const meses = Resultados.resumoMensal(registros, despesas, rolos, de(), ate());
+  function mensal(meses) {
     const corpo = $("painelMensal");
     if (!meses.length) {
-      corpo.innerHTML = '<tr><td colspan="6" class="nota">Nada lançado no período.</td></tr>';
+      corpo.innerHTML = '<tr><td colspan="8" class="nota">Nada lançado no período.</td></tr>';
       return;
     }
     const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -139,18 +142,19 @@ UI.Painel = (() => {
       return `
         <tr>
           <td>${MES[Number(mes) - 1]}/${ano.slice(2)}</td>
-          <td class="num">${moeda(m.receitas)}</td>
+          <td class="num">${moeda(m.faturamento)}</td>
           <td class="num">${moeda(m.custoPecas)}</td>
-          <td class="num">${moeda(m.despesas)}</td>
-          <td class="num ${m.resultado < 0 ? "ruim" : "boa"}"><strong>${moeda(m.resultado)}</strong></td>
-          <td class="num">${Formato.quilos(m.filamentoG)}</td>
+          <td class="num ${cor(m.lucroPeriodo)}"><strong>${moeda(m.lucroPeriodo)}</strong></td>
+          <td class="num">${moeda(m.recebido)}</td>
+          <td class="num">${moeda(m.totalDespesas)}</td>
+          <td class="num ${cor(m.caixa)}"><strong>${moeda(m.caixa)}</strong></td>
+          <td class="num">${Formato.quilos(m.pesoTotal)}</td>
         </tr>`;
     }).join("");
   }
 
   /** Os quatro números grandes, cada um com a comparação ao período anterior. */
   function destaques(ind, c) {
-    const sinal = ind.resultadoLiquido >= 0 ? "boa" : "ruim";
     const varia = (chave, gastoEhRuim = false) => {
       if (!c.anterior || c.variacao[chave] === null || c.variacao[chave] === undefined) return "";
       return `${variacao(c.variacao[chave], gastoEhRuim)} vs período anterior`;
@@ -162,15 +166,15 @@ UI.Painel = (() => {
         <strong>${moeda(ind.faturamento)}</strong>
         <small>${varia("faturamento") || pecas}</small>
       </div>
-      <div class="destaque">
-        <span>Despesas</span>
-        <strong>${moeda(ind.totalDespesas)}</strong>
-        <small>${varia("totalDespesas", true) || "saídas do caixa no período"}</small>
-      </div>
       <div class="destaque destaque-forte">
-        <span>Resultado líquido</span>
-        <strong class="${sinal}">${moeda(ind.resultadoLiquido)}</strong>
-        <small>${varia("resultadoLiquido") || `margem média ${Formato.pct(ind.margemMedia)}`}</small>
+        <span>Lucro do período</span>
+        <strong class="${cor(ind.lucroPeriodo)}">${moeda(ind.lucroPeriodo)}</strong>
+        <small>${varia("lucroPeriodo") || "o que as vendas renderam"}</small>
+      </div>
+      <div class="destaque">
+        <span>Caixa do período</span>
+        <strong class="${cor(ind.caixa)}">${moeda(ind.caixa)}</strong>
+        <small>${varia("caixa") || "recebido menos pago"}</small>
       </div>
       <div class="destaque">
         <span>A receber</span>
@@ -203,7 +207,7 @@ UI.Painel = (() => {
         const t = Impressoes.totaisDoRegistro(r, rolosMapa);
         const prod = UI.Produtos.produto(r.produtoId);
         const nome = prod ? prod.nome : r.produtoNome || "Venda";
-        itens.push({ ordem: 1000, html: `<span class="selo selo-${r.statusPagamento}">${r.statusPagamento === "parcial" ? "parcial" : "a receber"}</span><span><strong>${escapeHtml(nome)}</strong> <small>${escapeHtml(r.cliente || "sem cliente")} · ${Formato.diaMes(r.data)} · ${moeda(t.valorTotal)}</small></span>` });
+        itens.push({ ordem: 1000, html: `<span class="selo selo-${r.statusPagamento}">${r.statusPagamento === "parcial" ? "parcial" : "a receber"}</span><span><strong>${escapeHtml(nome)}</strong> <small>${escapeHtml(r.cliente || "sem cliente")} · ${Formato.diaMes(r.data)} · ${moeda(t.valorTotal - Resultados.recebidoDe(r, t.valorTotal))}</small></span>` });
       });
 
     itens.sort((a, b) => a.ordem - b.ordem);
@@ -214,24 +218,42 @@ UI.Painel = (() => {
       : '<li class="nota">Nada pendente: estoque com folga e tudo recebido.</li>';
   }
 
-  function conta(ind) {
-    const linhas = [
-      ["Faturamento", ind.faturamento, ""],
-      ["Custo das peças vendidas", -ind.custoPecas || 0, ""],
+  /** Cada desconto aparece com o sinal de menos; o último é o total. */
+  function contas(alvo, linhas, notas) {
+    preencherLinhas(alvo, [
+      ...linhas.map(([rotulo, valor, classe = ""]) => [rotulo, moeda(valor), classe, valor < 0 ? "ruim" : classe ? "boa" : ""]),
+      ...notas.map(([rotulo, valor]) => [rotulo, valor, "nota"]),
+    ]);
+  }
+
+  /** O que as vendas renderam. O filamento entra pelo uso, no custo da peça. */
+  function lucro(ind) {
+    contas("painelConta", [
+      ["Faturamento", ind.faturamento],
+      ["Custo das peças vendidas", -ind.custoPecas || 0],
       ["Lucro das vendas", ind.lucroVendas, "subtotal"],
-      ["Despesas do período", -ind.totalDespesas || 0, ""],
-      ["Resultado líquido", ind.resultadoLiquido, "total"],
-    ];
-    $("painelConta").innerHTML = linhas.map(([rotulo, valor, classe]) => `
-      <li class="${classe}">
-        <span>${rotulo}</span>
-        <span class="num ${valor < 0 ? "ruim" : classe === "total" || classe === "subtotal" ? "boa" : ""}">${moeda(valor)}</span>
-      </li>`).join("") + `
-      <li class="nota"><span>Margem média das vendas</span><span class="num">${Formato.pct(ind.margemMedia)}</span></li>
-      <li class="nota"><span>Peças vendidas</span><span class="num">${ind.pecasVendidas} em ${Formato.plural(ind.vendas, "venda")}</span></li>
-      <li class="nota"><span>Ticket médio por venda</span><span class="num">${moeda(ind.ticketMedio)}</span></li>
-      <li class="nota"><span>Já recebido</span><span class="num">${moeda(ind.recebido)}</span></li>
-      <li class="nota"><span>Filamento consumido</span><span class="num">${Formato.quilos(ind.pesoTotal)}</span></li>`;
+      ...(ind.falhas.vezes ? [["Falhas", -ind.falhas.custoTotal || 0]] : []),
+      ["Outras despesas", -ind.compras.outras || 0],
+      ["Lucro do período", ind.lucroPeriodo, "total"],
+    ], [
+      ["Margem média das vendas", Formato.pct(ind.margemMedia)],
+      ["Peças vendidas", `${ind.pecasVendidas} em ${Formato.plural(ind.vendas, "venda")}`],
+      ["Ticket médio por venda", moeda(ind.ticketMedio)],
+      ["Filamento consumido", Formato.quilos(ind.pesoTotal)],
+      ...(ind.pessoal.pecas ? [["Uso pessoal, fora do lucro", moeda(ind.pessoal.custoTotal)]] : []),
+    ]);
+  }
+
+  /** O dinheiro que entrou e saiu. O filamento entra pela compra. */
+  function caixa(ind) {
+    const c = ind.compras;
+    contas("painelCaixa", [
+      ["Recebido das vendas", ind.recebido],
+      ...(c.filamento ? [["Compra de filamento", -c.filamento]] : []),
+      ...(c.impressora ? [["Compra de impressora", -c.impressora]] : []),
+      ["Outras despesas", -c.outras || 0],
+      ["Caixa do período", ind.caixa, "total"],
+    ], ind.aReceber ? [["Ainda a receber", moeda(ind.aReceber)]] : []);
   }
 
   /** Lista com barra proporcional — serve para categorias e ranking. */

@@ -1,6 +1,8 @@
 /* =========================================================================
    Calcula.AI — resultados/regras.js
-   O fechamento do período: faturamento, despesas, lucro e comparações.
+   O fechamento do período: faturamento, lucro, caixa e comparações.
+   Lucro e caixa são contas separadas. O lucro usa o custo da peça, e o caixa
+   usa o que você pagou. Somar os dois contaria o filamento duas vezes.
    Puro: sem DOM e sem storage — recebe listas, devolve números.
    ========================================================================= */
 
@@ -9,11 +11,35 @@ const Resultados = (() => {
   function totalDaDespesa(d) { return Contas.num(d.valorUnit) * Contas.quantidade(d); }
 
   /**
-   * Os números do painel, no período escolhido. Mesma lógica da planilha:
-   * uso pessoal fica fora do faturamento, e o resultado líquido desconta
-   * as despesas lançadas no mesmo período.
+   * Quanto de um registro já entrou no bolso. É o único lugar que decide isso:
+   * o painel, a lista de vendas e o CSV perguntam aqui.
+   * @param {number} valorTotal o valor da venda, de totaisDoRegistro
    */
-  function indicadores(registros, despesas, rolos, de, ate) {
+  function recebidoDe(reg, valorTotal) {
+    return reg.tipo === "venda" && reg.statusPagamento === "pago" ? valorTotal : 0;
+  }
+
+  /**
+   * A compra que volta para o lucro pelo custo da peça: o filamento, pelo uso,
+   * e a impressora cadastrada, pelo desgaste por hora. A impressora é a despesa
+   * do mesmo valor do cadastro, porque a categoria também guarda outras coisas.
+   * @returns {""|"filamento"|"impressora"} vazio quando a despesa desconta do lucro
+   */
+  function jaNoCusto(despesa, impressoras) {
+    if (Formato.semAcento(despesa.categoria).startsWith("filamento")) return "filamento";
+    const valor = totalDaDespesa(despesa);
+    const impressora = Formato.semAcento(despesa.categoria).startsWith("equipamento") && valor > 0 &&
+      (impressoras || []).some((m) => Contas.num(m.vidaUtilHoras) > 0 && Math.abs(Contas.num(m.valorCompra) - valor) < 0.01);
+    return impressora ? "impressora" : "";
+  }
+
+  /**
+   * Os números do painel, no período escolhido. Uso pessoal fica fora do
+   * faturamento e do lucro.
+   *   lucro = vendido − custo das peças vendidas − falhas − outras despesas
+   *   caixa = recebido − tudo que foi pago
+   */
+  function indicadores(registros, despesas, rolos, de, ate, impressoras) {
     const mapa = Filamentos.mapaDeRolos(rolos);
     const noPeriodo = (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate));
 
@@ -32,8 +58,9 @@ const Resultados = (() => {
         custoMaterialVendas += t.custoMaterialTotal;
         pesoVendido += t.pesoTotalG;
         pecasVendidas += t.qtd;
-        if (reg.statusPagamento === "pago") recebido += t.valorTotal;
-        else aReceber += t.valorTotal;
+        const entrou = recebidoDe(reg, t.valorTotal);
+        recebido += entrou;
+        aReceber += t.valorTotal - entrou;
       } else if (reg.tipo === "guardado") {
         guardado.pecas += t.qtd; guardado.pesoG += t.pesoTotalG; guardado.custoTotal += t.custoTotal;
       } else if (reg.tipo === "falha") {
@@ -46,22 +73,26 @@ const Resultados = (() => {
       }
     });
 
-    const totalDespesas = (despesas || [])
+    // "outras" são as que não passam pelo custo da peça: só elas descontam do lucro.
+    const compras = { filamento: 0, impressora: 0, outras: 0 };
+    (despesas || [])
       .filter((d) => Contas.dentroDoPeriodo(d.data, de, ate))
-      .reduce((s, d) => s + totalDaDespesa(d), 0);
+      .forEach((d) => { compras[jaNoCusto(d, impressoras) || "outras"] += totalDaDespesa(d); });
+    const totalDespesas = compras.filamento + compras.impressora + compras.outras;
 
     const lucroVendas = faturamento - custoPecas;
     const pesoTotal = pesoVendido + pesoPessoal + guardado.pesoG + falhas.pesoG;
 
     return {
       faturamento, recebido, aReceber, custoPecas, lucroVendas,
-      totalDespesas,
-      resultadoLiquido: lucroVendas - totalDespesas,
+      totalDespesas, compras,
+      lucroPeriodo: lucroVendas - falhas.custoTotal - compras.outras,
+      caixa: recebido - totalDespesas,
       margemMedia: Contas.margem(faturamento, lucroVendas),
       ticketMedio: vendas > 0 ? faturamento / vendas : 0,
       vendas, pecasVendidas, pesoVendido,
       guardado, falhas,
-      // Bloco de uso pessoal: não entra no faturamento nem no resultado.
+      // Bloco de uso pessoal: não entra no faturamento nem no lucro.
       pessoal: {
         pecas: pecasPessoais,
         pesoG: pesoPessoal,
@@ -85,8 +116,8 @@ const Resultados = (() => {
    * Mesmo período, mesma duração, imediatamente antes — é assim que a
    * planilha compara. Devolve os dois conjuntos e a variação de cada um.
    */
-  function comparativo(registros, despesas, rolos, de, ate) {
-    const atual = indicadores(registros, despesas, rolos, de, ate);
+  function comparativo(registros, despesas, rolos, de, ate, impressoras) {
+    const atual = indicadores(registros, despesas, rolos, de, ate, impressoras);
     if (!de || !ate) return { atual, anterior: null, variacao: {} };
 
     const dia = 86400000;
@@ -95,7 +126,7 @@ const Resultados = (() => {
     const duracao = fim - inicio + dia;
     const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-    const anterior = indicadores(registros, despesas, rolos, iso(inicio - duracao), iso(inicio - dia));
+    const anterior = indicadores(registros, despesas, rolos, iso(inicio - duracao), iso(inicio - dia), impressoras);
 
     const varia = (a, b) => (b === 0 ? null : ((a - b) / Math.abs(b)) * 100);
     return {
@@ -104,35 +135,21 @@ const Resultados = (() => {
         faturamento: varia(atual.faturamento, anterior.faturamento),
         totalDespesas: varia(atual.totalDespesas, anterior.totalDespesas),
         lucroVendas: varia(atual.lucroVendas, anterior.lucroVendas),
-        resultadoLiquido: varia(atual.resultadoLiquido, anterior.resultadoLiquido),
+        lucroPeriodo: varia(atual.lucroPeriodo, anterior.lucroPeriodo),
+        caixa: varia(atual.caixa, anterior.caixa),
       },
     };
   }
 
-  /** Um resumo por mês dentro do período, como na aba Dashboard. */
-  function resumoMensal(registros, despesas, rolos, de, ate) {
-    const mapa = Filamentos.mapaDeRolos(rolos);
-    const meses = new Map();
-
-    const garante = (chave) => {
-      if (!meses.has(chave)) meses.set(chave, { mes: chave, receitas: 0, custoPecas: 0, despesas: 0, filamentoG: 0 });
-      return meses.get(chave);
-    };
-
-    (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate)).forEach((reg) => {
-      const m = garante(reg.data.slice(0, 7));
-      const t = Impressoes.totaisDoRegistro(reg, mapa);
-      m.filamentoG += t.pesoTotalG;
-      if (reg.tipo === "venda") { m.receitas += t.valorTotal; m.custoPecas += t.custoTotal; }
+  /** Um fechamento por mês dentro do período, só dos meses com lançamento. */
+  function resumoMensal(registros, despesas, rolos, de, ate, impressoras) {
+    const datas = [...(registros || []).filter(Impressoes.vale), ...(despesas || [])]
+      .map((x) => x.data).filter((data) => Contas.dentroDoPeriodo(data, de, ate));
+    return [...new Set(datas.map((data) => data.slice(0, 7)))].sort().map((mes) => {
+      const inicio = `${mes}-01`, fim = `${mes}-31`;
+      return { mes, ...indicadores(registros, despesas, rolos,
+        de > inicio ? de : inicio, ate && ate < fim ? ate : fim, impressoras) };
     });
-
-    (despesas || []).filter((d) => Contas.dentroDoPeriodo(d.data, de, ate)).forEach((d) => {
-      garante(d.data.slice(0, 7)).despesas += totalDaDespesa(d);
-    });
-
-    return [...meses.values()]
-      .map((m) => ({ ...m, resultado: m.receitas - m.custoPecas - m.despesas }))
-      .sort((a, b) => (a.mes < b.mes ? -1 : 1));
   }
 
   /** Despesas agrupadas por categoria, da maior para a menor. */
@@ -169,5 +186,5 @@ const Resultados = (() => {
       .sort((a, b) => b.lucro - a.lucro);
   }
 
-  return { totalDaDespesa, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking };
+  return { totalDaDespesa, recebidoDe, jaNoCusto, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking };
 })();

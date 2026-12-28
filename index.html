@@ -449,7 +449,7 @@
     <header class="view-header">
       <div>
         <h2>Painel</h2>
-        <p class="hint">Como o período fechou: o que entrou, o que saiu e o que sobrou.</p>
+        <p class="hint">Como o período fechou: o que as vendas renderam e o dinheiro que entrou e saiu.</p>
       </div>
     </header>
 
@@ -471,8 +471,11 @@
 
     <div class="painel-principal">
       <div class="card">
-        <h3>Resultado do período</h3>
+        <h3>Lucro do período</h3>
         <ul class="linha-conta" id="painelConta"></ul>
+        <h3 class="painel-caixa">Caixa do período</h3>
+        <ul class="linha-conta" id="painelCaixa"></ul>
+        <p class="hint">O filamento e a impressora saem do caixa na compra. No lucro, eles entram aos poucos, no custo de cada peça.</p>
       </div>
       <div class="card card-atencao" id="cardAtencao">
         <h3>Precisa de atenção</h3>
@@ -514,7 +517,7 @@
         <div class="card">
           <h3>Uso pessoal e testes</h3>
           <ul class="linha-conta" id="painelPessoal"></ul>
-          <p class="hint">Não entra no faturamento nem no resultado. O rolo já foi lançado como despesa na compra.</p>
+          <p class="hint">Não entra no faturamento nem no lucro. A compra do rolo aparece no caixa.</p>
         </div>
       </div>
     </details>
@@ -526,10 +529,12 @@
           <thead>
             <tr>
               <th>Mês</th>
-              <th class="num">Receitas</th>
+              <th class="num">Vendido</th>
               <th class="num">Custo das peças</th>
-              <th class="num">Despesas</th>
-              <th class="num">Resultado</th>
+              <th class="num">Lucro</th>
+              <th class="num">Recebido</th>
+              <th class="num">Pago</th>
+              <th class="num">Caixa</th>
               <th class="num">Filamento</th>
             </tr>
           </thead>

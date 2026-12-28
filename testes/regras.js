@@ -335,6 +335,45 @@ teste("fatiado: nome da cor", () => {
   igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);
 });
 
+// ------------------------------------------------------- Lucro e caixa
+
+const NO_MES = ["2026-10-01", "2026-10-31"];
+const MAQUINA = { nome: "Impressora", valorCompra: 2600, vidaUtilHoras: 8000 };
+const gasto = (categoria, valorUnit, data = "2026-10-05") => ({ data, categoria, valorUnit, qtd: 1 });
+
+teste("lucro e caixa: o filamento conta uma vez em cada conta", () => {
+  // Vendeu 40 com custo 16. Comprou um rolo de 100: some do caixa, não do lucro.
+  const ind = Resultados.indicadores([VENDA], [gasto("Filamento", 100)], [ROLO], ...NO_MES);
+  perto(ind.lucroPeriodo, 24); perto(ind.caixa, -60); perto(ind.compras.filamento, 100);
+});
+teste("lucro e caixa: ferramenta desconta dos dois", () => {
+  const ind = Resultados.indicadores([VENDA], [gasto("Ferramentas", 10)], [ROLO], ...NO_MES);
+  perto(ind.lucroPeriodo, 14); perto(ind.caixa, 30);
+});
+teste("lucro e caixa: impressora cadastrada só sai do caixa", () => {
+  const ind = (maquinas) => Resultados.indicadores([], [gasto("Equipamentos", 2600), gasto("Equipamentos", 35)], [], ...NO_MES, maquinas);
+  igual([ind([MAQUINA]).lucroPeriodo, ind([MAQUINA]).caixa], [-35, -2635]);
+  igual(ind([]).lucroPeriodo, -2635, "sem cadastro"); igual(ind([{ ...MAQUINA, vidaUtilHoras: 0 }]).lucroPeriodo, -2635, "sem desgaste no custo");
+});
+teste("lucro e caixa: falha tira do lucro, uso pessoal não", () => {
+  const extra = (tipo) => ({ ...VENDA, id: tipo, tipo, qtd: 1, precoUnit: 0 });
+  perto(Resultados.indicadores([VENDA, extra("falha")], [], [ROLO], ...NO_MES).lucroPeriodo, 16);
+  perto(Resultados.indicadores([VENDA, extra("pessoal")], [], [ROLO], ...NO_MES).lucroPeriodo, 24);
+});
+teste("lucro e caixa: venda por receber dá lucro, mas não dá caixa", () => {
+  const ind = Resultados.indicadores([{ ...VENDA, statusPagamento: "pendente" }], [], [ROLO], ...NO_MES);
+  igual([ind.lucroPeriodo, ind.caixa, ind.recebido, ind.aReceber], [24, 0, 0, 40]);
+  igual([Resultados.recebidoDe(VENDA, 40), Resultados.recebidoDe({ ...VENDA, tipo: "pessoal" }, 40)], [40, 0]);
+});
+teste("lucro e caixa: os meses somados dão o período", () => {
+  const regs = [VENDA, { ...VENDA, id: "v2", data: "2026-09-30" }, { ...VENDA, id: "v3", data: "2026-08-01" }];
+  const gastos = [gasto("Filamento", 100), gasto("Ferramentas", 7, "2026-09-02"), gasto("Ferramentas", 9, "2026-11-01")];
+  const meses = Resultados.resumoMensal(regs, gastos, [ROLO], "2026-08-15", "2026-10-31");
+  const total = Resultados.indicadores(regs, gastos, [ROLO], "2026-08-15", "2026-10-31");
+  igual(meses.map((m) => [m.mes, m.lucroPeriodo, m.caixa]), [["2026-09", 17, 33], ["2026-10", 24, -60]]);
+  perto(total.lucroPeriodo, 41); perto(total.caixa, -27);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);
