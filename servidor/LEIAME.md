@@ -95,6 +95,8 @@ agendamento do backup é uma linha em `/etc/cron.d/backup-servidor`:
 Todo dia às 3h o servidor guarda a configuração do Cosmos e o banco em
 `/opt/backups`, por 7 dias. Como isso fica no mesmo disco, o PC busca uma cópia
 por dia (`pc/copiar_backup.py`), abre o banco para conferir e guarda as 30 últimas.
+Cada backup anota a hora em `/opt/calcula-ai/dados/ultimo-backup`. O app lê por
+`GET /api/backup` e avisa na tela Hoje quando a cópia atrasa.
 
 Para restaurar o banco: pare a API, troque o arquivo e ligue de novo.
 
@@ -112,8 +114,8 @@ Ajustes: ele vale para todos.
 
 ## Como a sincronização pensa
 
-São oito coleções: rolos, produtos, registros, movimentos (os acertos de saldo
-dos rolos), despesas, impressoras, ajustes e negócio. Cada uma viaja inteira, com um número de versão que só o servidor aumenta.
+São onze coleções: rolos, produtos, registros, movimentos (os acertos de saldo
+dos rolos), despesas, impressoras, ajustes, negócio, clientes, pedidos e pagamentos. Cada uma viaja inteira, com um número de versão que só o servidor aumenta.
 
 1. O aparelho manda a coleção dizendo de qual versão partiu.
 2. Se o servidor ainda está nessa versão, grava e aumenta o número.

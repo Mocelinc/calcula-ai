@@ -206,11 +206,15 @@ UI.Pedido = (() => {
     $("btnPedReceber").hidden = cancelado || !(e.receber > 0);
     $("btnPedReceber").textContent = orcamento ? "Recebi um sinal" : "Recebi";
     $("btnPedComecei").hidden = e.situacao !== "aprovado" || !e.itens.some((i) => i.falta);
+    $("btnPedCriar").hidden = !ativo || !nomesACriar(e).length;
     $("btnPedCancelar").hidden = !ativo && !orcamento;
     $("btnPedCancelar").textContent = orcamento ? "Não fechou" : "Cancelar pedido";
     $("btnPedCopiar").textContent = orcamento ? "Ver o texto do orçamento" : "Ver o texto";
     $("btnPedEditar").hidden = cancelado;
   }
+
+  /** O que falta imprimir e tem detalhe escrito. A mesma peça repetida usa o mesmo arquivo. */
+  function nomesACriar(e) { return e.itens.filter((i) => i.falta > 0 && i.item.detalhe).map((i) => i.item.detalhe); }
 
   function mudar(id, dados, mensagem, desfazer) {
     if (!gravou(Storage.salvarItem("pedidos", id, dados))) return;
@@ -373,6 +377,7 @@ UI.Pedido = (() => {
     naFicha("btnPedReceber", receber);
     naFicha("btnPedCancelar", cancelar);
     naFicha("btnPedCopiar", orcamento);
+    naFicha("btnPedCriar", (id) => { $("dlgFichaPedido").close(); UI.Criar.abrir(nomesACriar(estado(id))); });
     naFicha("btnPedEditar", (id) => editar(estado(id).pedido));
     naFicha("btnPedComecei", (id) => mudar(id, { comecouEm: hoje() }, "Marcado como imprimindo.", { comecouEm: undefined }));
     $("fichaPedidoItens").addEventListener("click", (e) => {

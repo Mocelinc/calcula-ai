@@ -58,10 +58,14 @@ Venda ou uso pessoal, com cliente, custo, lucro e pagamento. Dá para ver só o 
 
 **Fecha o mês**
 
-Faturamento, despesas e resultado, comparados com o período anterior. No topo, o que pede atenção: rolo acabando e venda sem pagamento.
+Lucro e caixa separados, comparados com o período anterior. Mostra o lucro por produto, as falhas, o que comprar e exporta para planilha.
 </td>
 </tr>
 </table>
+
+**Cuida dos pedidos:** do orçamento à entrega, com fila de impressão, clientes e pagamento em partes. A tela Hoje mostra só o que pede uma ação sua.
+
+**Cria peças com nome:** cole uma lista e baixe um `.3mf` de duas cores para cada linha. Tem chaveiro com nome, placa de carro, redondo com logo e carimbo, e avisa quando a letra fica fina demais para o bico.
 
 **E também:** custo calculado sozinho quando você salva a peça no Bambu Studio (com o servidor de casa), cadastro de produtos com foto e custo médio, orçamento pronto para mandar ao cliente, backup em um arquivo só, instalação no celular e uso sem internet.
 
@@ -91,7 +95,7 @@ Faturamento, despesas e resultado, comparados com o período anterior. No topo, 
 - **Preço de vitrine:** sobe até o próximo múltiplo de R$ 5 e tira R$ 0,10. Nunca fica abaixo do preço calculado.
 - **Duas margens diferentes:** na calculadora, a margem é sobre o **custo** (100% dobra o preço). Em Produtos e no Painel, é a parte do **preço** que vira lucro. A mesma peça aparece com 100% em uma e 50% na outra.
 - **Valores de partida:** a impressora, os dois filamentos e a tarifa de energia vêm preenchidos com exemplos. Troque pelos seus antes de confiar no preço.
-- **Resultado do Painel:** faturamento − custo das peças vendidas − despesas lançadas. Uso pessoal não entra no faturamento.
+- **Lucro e caixa são duas contas:** o lucro é o que foi vendido menos o custo das peças, as falhas e as outras despesas. O caixa é o que entrou menos tudo o que foi pago. O rolo sai do caixa na compra, e do lucro aos poucos, no custo de cada peça.
 
 </details>
 

@@ -36,10 +36,16 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tela Para confirmar (cadastrar, ligar a um produto ou descartar) | `js/modulos/calculos/tela.js` |
 | Quando perguntar de novo sobre uma peça fatiada | `servidor/api/calculos.py` |
 | Lucro, caixa, comparação, resumo mensal, lucro por hora e taxa de falha | `js/modulos/resultados/regras.js` |
-| O que já foi recebido de uma venda (uma função só, `Resultados.recebidoDe`) | `js/modulos/resultados/regras.js` |
+| O que já foi recebido de uma venda (uma função só, `Impressoes.recebidoDe`) | `js/modulos/impressoes/regras.js` |
 | Exportar em CSV | `js/modulos/resultados/csv.js` |
 | Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
 | Tela Despesas | `js/modulos/resultados/despesas.js` |
+| Tela Criar: lista de nomes, prévia, baixar e fazer pedido | `js/modulos/criar/tela.js` |
+| Modelos do Criar: placa de carro, redondo com logo, carimbo e o que cada um pergunta | `js/modulos/criar/modelos.js` |
+| Chaveiro com nome, as fontes e as letras em milímetros | `js/modulos/criar/chaveiro.js` |
+| Limite de letra fina, medidas aceitas e nome dos arquivos | `js/modulos/criar/regras.js` |
+| Do desenho à malha: contorno, furo, triângulos e medir o traço | `js/modulos/criar/forma.js` |
+| Escrever o `.3mf` de duas cores e o `.zip` | `js/modulos/criar/arquivo.js` |
 | Tela Ajustes e backup `.json` | `js/modulos/ajustes/tela.js` |
 | Tela Impressoras | `js/modulos/ajustes/impressoras.js` |
 | Margem, quantidade e filtro de período | `js/base/contas.js` |
@@ -54,6 +60,7 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Visual da calculadora e do painel de resultados | `css/calc.css` |
 | Visual das telas de lista e de ajustes | `css/lists.css` |
 | Tabelas, selos, barras de estoque, janelas e painel | `css/operacao.css` |
+| Visual da tela Criar | `css/criar.css` |
 | Tudo que muda no celular | `css/mobile.css` |
 | API, publicação e backup do servidor de casa | `servidor/` (comece pelo `LEIAME.md`) |
 | Cópia do backup para o PC | `pc/copiar_backup.py` |
