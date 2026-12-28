@@ -328,6 +328,9 @@ teste("fatiado: avisa quando a cor do rolo não é a do projeto", () => {
   const preto = { cor: "Preto", nome: "P01" };
   igual(["#111111", "#FFFFFF", null].map((cor) => Calculos.corCombina({ cor }, preto)), [true, false, true]);
 });
+teste("fatiado: tom apagado é cinza, e verde bem escuro continua verde", () => {
+  igual(["#4F5B70", "#0F3F2C", "#A5D8E2", "#141414", "#F2F2EE"].map(Calculos.nomeDaCor), ["cinza", "verde", "celeste", "preto", "branco"]);
+});
 teste("fatiado: nome da cor", () => {
   igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);
 });

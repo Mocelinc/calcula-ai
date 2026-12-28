@@ -44,18 +44,21 @@ const Calculos = (() => {
   const CORES = {
     preto: [20, 20, 20], branco: [245, 245, 245], cinza: [135, 135, 135], prata: [190, 190, 195],
     vermelho: [205, 30, 35], laranja: [245, 125, 30], amarelo: [245, 210, 40], dourado: [200, 160, 60],
-    verde: [40, 150, 70], azul: [35, 90, 200], roxo: [115, 60, 165], rosa: [240, 130, 175],
+    verde: [40, 150, 70], azul: [35, 90, 200], celeste: [150, 210, 230], roxo: [115, 60, 165], rosa: [240, 130, 175],
     marrom: [115, 70, 40], bege: [225, 205, 170],
   };
   const semAcento = Formato.semAcento;
 
-  /** Nome da cor mais parecida com um #RRGGBB. */
+  const SEM_COR = ["preto", "branco", "cinza", "prata"];
+
+  /** Nome da cor mais parecida com um #RRGGBB. Tom apagado só pode ser preto, cinza ou branco. */
   function nomeDaCor(hex) {
     const m = /^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/i.exec(hex || "");
     if (!m) return "";
     const c = m.slice(1).map((x) => parseInt(x, 16));
     const longe = (nome) => CORES[nome].reduce((s, v, i) => s + (v - c[i]) ** 2, 0);
-    return Object.keys(CORES).reduce((a, b) => (longe(b) < longe(a) ? b : a));
+    const apagado = Math.max(...c) - Math.min(...c) < 40;
+    return Object.keys(CORES).filter((nome) => SEM_COR.includes(nome) === apagado).reduce((a, b) => (longe(b) < longe(a) ? b : a));
   }
 
   /** O rolo tem a cor do projeto? Sem cor no projeto, não há o que comparar. */
