@@ -3,6 +3,11 @@
 # navegador nao precisa lidar com origem diferente.
 :80 {
 	root * /usr/share/caddy
+
+	# A pasta do site e o clone inteiro. O que nao e site nao sai daqui.
+	@interno path /.* /servidor/* /testes/* /pc/* /docs/* *.md
+	respond @interno 404
+
 	handle /api/* {
 		reverse_proxy 172.17.0.1:8001
 	}

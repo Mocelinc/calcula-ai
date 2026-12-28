@@ -7,7 +7,7 @@
    a versao guardada mesmo depois de voce publicar mudancas.
    ========================================================================= */
 
-const VERSAO = "calcula-ai-v3";
+const VERSAO = "calcula-ai-v4";
 
 const ARQUIVOS = [
   "./",
@@ -23,6 +23,7 @@ const ARQUIVOS = [
   "./css/operacao.css",
   "./css/utils.css",
   "./css/mobile.css",
+  "./js/sincronia.js",
   "./js/storage.js",
   "./js/theme.js",
   "./js/calculator.js",

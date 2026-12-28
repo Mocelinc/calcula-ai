@@ -156,19 +156,16 @@ UI.Produtos = (() => {
     }
   }
 
-  /** Aplica a foto escolhida na janela ao produto que está sendo salvo. */
-  async function aplicarFoto(prod) {
-    if (fotoPendente === null) return;
-    const antiga = prod.fotoId;
-    if (fotoPendente === "remover") {
-      prod.fotoId = "";
-    } else {
-      const novoId = Storage.uid("foto");
-      await Storage.fotos.salvar(novoId, fotoPendente);
-      prod.fotoId = novoId;
-    }
-    if (antiga) Storage.fotos.apagar(antiga).catch(() => {});
-    fotoPendente = null;
+  /**
+   * Guarda a foto escolhida na janela.
+   * @returns {Promise<string|null>} o código novo, "" se foi removida, null se não mudou
+   */
+  async function guardarFoto() {
+    if (fotoPendente === null) return null;
+    if (fotoPendente === "remover") return "";
+    const novoId = Storage.uid("foto");
+    await Storage.fotos.salvar(novoId, fotoPendente);
+    return novoId;
   }
 
   function opcoesHtml(selecionado) {
@@ -215,24 +212,29 @@ UI.Produtos = (() => {
       obs: $("prodObs").value.trim(),
     };
 
-    let prod = editando;
-    if (prod) Object.assign(prod, dados);
-    else { prod = { id: Storage.uid("prod"), ...dados }; produtos.push(prod); }
+    // Guarda agora qual produto é: a espera da foto dá tempo de a lista mudar.
+    const antes = editando;
+    const eraEdicao = Boolean(antes);
+    const id = eraEdicao ? antes.id : Storage.uid("prod");
+    const fotoAntiga = eraEdicao ? antes.fotoId : "";
 
     // A foto pode falhar sem derrubar o resto, mas o aviso tem que sobreviver
     // até o fim: é o único jeito de a pessoa saber que a foto não foi junto.
     let falhouFoto = false;
     try {
-      await aplicarFoto(prod);
+      const fotoNova = await guardarFoto();
+      if (fotoNova !== null) dados.fotoId = fotoNova;
     } catch (err) {
       falhouFoto = true;
       console.warn("Calcula.AI: falha ao guardar a foto do produto", err);
     }
 
-    const eraEdicao = Boolean(editando);
-    Storage.saveProdutos(produtos);
+    Storage.salvarItem("produtos", id, dados, antes);
+    // Só depois de o produto apontar para a foto nova é que a antiga pode sair.
+    if (fotoAntiga && dados.fotoId !== undefined) Storage.fotos.apagar(fotoAntiga).catch(() => {});
+    fotoPendente = null;
     $("dlgProduto").close();
-    render();
+    load();
     UI.Vendas.atualizarListas();
     UI.flash(falhouFoto
       ? "Produto salvo, mas a foto não foi guardada neste aparelho. Tente de novo pelo Editar."
@@ -246,8 +248,8 @@ UI.Produtos = (() => {
    * na hora de vender, e o valor sugerido fica guardado só como referência.
    */
   function salvarDaCalculadora({ nome, custoUnitario, pesoG, precoSugerido }) {
-    const novo = {
-      id: Storage.uid("prod"),
+    const id = Storage.uid("prod");
+    Storage.salvarItem("produtos", id, {
       nome: nome || "Peça sem nome",
       categoria: "venda",
       precoPadrao: 0,
@@ -256,21 +258,17 @@ UI.Produtos = (() => {
       pesoG: Math.max(0, pesoG || 0),
       ativo: true,
       obs: "",
-    };
-    produtos.push(novo);
-    Storage.saveProdutos(produtos);
-    render();
+    });
+    load();
     UI.Vendas.atualizarListas();
-    return novo;
+    return produto(id);
   }
 
   /** Usado quando o preço é definido na venda e você manda guardar. */
   function definirPreco(id, preco) {
-    const p = produto(id);
-    if (!p) return;
-    p.precoPadrao = Math.max(0, preco || 0);
-    Storage.saveProdutos(produtos);
-    render();
+    if (!produto(id)) return;
+    Storage.salvarItem("produtos", id, { precoPadrao: Math.max(0, preco || 0) });
+    load();
   }
 
   // --------------------------------------------------------------- Eventos
@@ -329,10 +327,9 @@ UI.Produtos = (() => {
           ? `"${p.nome}" aparece em ${usos} registro${usos === 1 ? "" : "s"}. Os registros continuam, mas sem o produto. Excluir?`
           : `Excluir "${p.nome}"?`;
         if (!confirm(aviso)) return;
-        produtos = produtos.filter((x) => x.id !== p.id);
+        Storage.removerItem("produtos", p.id);
         if (p.fotoId) Storage.fotos.apagar(p.fotoId).catch(() => {});
-        Storage.saveProdutos(produtos);
-        render();
+        load();
         UI.Vendas.atualizarListas();
       }
     });

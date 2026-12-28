@@ -581,9 +581,16 @@
       <fieldset class="card">
         <legend>Servidor de casa</legend>
         <p class="estado-sync" id="estadoSync">Verificando…</p>
-        <div class="field-row two-col">
-          <button type="button" id="btnSincronizar" class="btn btn-secondary">Sincronizar agora</button>
-        </div>
+        <form id="formChave" autocomplete="off">
+          <div class="field">
+            <label for="chaveServidor">Chave de acesso deste aparelho</label>
+            <input type="password" id="chaveServidor" autocomplete="off" autocapitalize="none" spellcheck="false" />
+          </div>
+          <div class="field-row two-col">
+            <button type="submit" class="btn btn-secondary">Guardar chave</button>
+            <button type="button" id="btnSincronizar" class="btn btn-secondary">Sincronizar agora</button>
+          </div>
+        </form>
         <p class="hint">Com o servidor ao alcance, o que você lança no celular aparece no PC e vice-versa. Sem ele, o aparelho trabalha sozinho e manda quando o servidor voltar.</p>
       </fieldset>
 
@@ -915,6 +922,7 @@
   </form>
 </dialog>
 
+<script src="js/sincronia.js" defer></script>
 <script src="js/storage.js" defer></script>
 <script src="js/theme.js" defer></script>
 <script src="js/calculator.js" defer></script>

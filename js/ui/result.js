@@ -48,6 +48,9 @@ UI.Result = (() => {
     Storage.saveSettings({
       valorKwh: input.valorKwh,
       valorHora: input.valorHoraTrabalho,
+      prepMinutos: input.prepMinutos,
+      custoEmbalagem: input.custoEmbalagem,
+      custosExtras: input.custosExtras,
       markup: input.markupPct,
     });
   }

@@ -19,13 +19,18 @@ const Storage = (() => {
     REGISTROS: PREFIX + "registros",
     DESPESAS: PREFIX + "despesas",
     NEGOCIO: PREFIX + "negocio",
-    SYNC: PREFIX + "sync",
+    SYNC: PREFIX + "sync",               // marcas de hora das versões antigas do app
+    ESTADO_SYNC: PREFIX + "estadoSync",  // versão e base de cada coleção
     FOTOS_APAGAR: PREFIX + "fotosApagar",
+    CHAVE: PREFIX + "chave",             // chave de acesso ao servidor
   };
+
+  /** O que é só deste aparelho: não entra no backup nem é restaurado dele. */
+  const SO_DAQUI = new Set([KEYS.SYNC, KEYS.ESTADO_SYNC, KEYS.FOTOS_APAGAR, KEYS.CHAVE]);
 
   /**
    * Quais chaves viajam para o servidor, e com que nome lá. O resto
-   * (tema, marcas de sincronização) é de cada aparelho e fica aqui.
+   * (tema, chave, estado da sincronização) é de cada aparelho e fica aqui.
    */
   const COLECOES = {
     [PREFIX + "rolos"]: "rolos",
@@ -64,6 +69,9 @@ const Storage = (() => {
     // conta de luz mostrar um valor diferente (impostos variam por conta).
     valorKwh: 0.945,
     valorHora: 0, // não confirmado — defina quanto vale a sua hora de trabalho
+    prepMinutos: 0,
+    custoEmbalagem: 0,
+    custosExtras: 0,
     markup: 100, // margem de lucro (%) — chips e campo "Outro…" da calculadora
   };
 
@@ -80,13 +88,10 @@ const Storage = (() => {
 
   function _write(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
-      // Gravou algo que o servidor também guarda? Marca a hora e manda.
-      const colecao = COLECOES[key];
-      if (colecao) {
-        _marcar(colecao, Date.now());
-        _agendarEnvio(colecao);
-      }
+      const texto = JSON.stringify(value);
+      if (localStorage.getItem(key) === texto) return true;   // nada mudou
+      localStorage.setItem(key, texto);
+      if (COLECOES[key]) _agendarEnvio();   // o servidor também guarda isto
       return true;
     } catch (err) {
       console.error(`Calcula.AI: falha ao gravar "${key}" no localStorage`, err);
@@ -102,15 +107,9 @@ const Storage = (() => {
 
   function getMachineProfiles() {
     const list = _read(KEYS.MACHINE_PROFILES, null);
-    if (!list || !list.length) {
-      _write(KEYS.MACHINE_PROFILES, DEFAULT_MACHINE_PROFILES);
-      return structuredClone(DEFAULT_MACHINE_PROFILES);
-    }
-    return list;
-  }
-
-  function saveMachineProfiles(list) {
-    return _write(KEYS.MACHINE_PROFILES, list);
+    // Os exemplos aparecem na tela, mas só são gravados se você mexer neles:
+    // gravados, iriam para o servidor por cima dos seus dados.
+    return list && list.length ? list : structuredClone(DEFAULT_MACHINE_PROFILES);
   }
 
   function getMaterialProfiles() {
@@ -131,107 +130,170 @@ const Storage = (() => {
      -----------------------------------------------------------------------
      O app continua guardando tudo no navegador — é o que o deixa rápido e
      funcionando sem internet. Quando o servidor está ao alcance, cada
-     coleção também sobe para lá, com a hora da última alteração, e quem
-     tiver a versão mais nova vence. Sem servidor, nada quebra: o aparelho
-     trabalha sozinho e manda quando ele voltar.
+     coleção é comparada item por item com a de lá e as duas são juntadas
+     (a regra mora em js/sincronia.js). Sem servidor, nada quebra: o
+     aparelho trabalha sozinho e acerta as contas quando ele voltar.
 
-     Como são dezenas de registros, cada coleção viaja inteira. Sincronizar
-     item a item seria mais código para resolver um problema que não existe
-     nesta escala.
+     Para cada coleção guardamos a versão do servidor e a base: como ela
+     estava na última conversa. O que difere da base é o que falta subir.
      ======================================================================= */
 
   const API = "api";
   const CHAVE_DE = Object.fromEntries(Object.entries(COLECOES).map(([k, n]) => [n, k]));
 
-  let servidorOk = false;
+  /** "sem-servidor" | "sem-chave" | "erro" | "ok" */
+  let situacao = "sem-servidor";
   let ultimaSync = 0;
-  const pendentes = new Set();
   let timerEnvio = null;
+  let emAndamento = null;
 
-  function _marcas() { return _read(KEYS.SYNC, {}) || {}; }
-  function _marca(nome) { return _marcas()[nome] || 0; }
-  function _marcar(nome, quando) {
-    const m = _marcas();
-    m[nome] = quando;
-    try { localStorage.setItem(KEYS.SYNC, JSON.stringify(m)); } catch (err) { /* sem espaço: segue sem marca */ }
+  function _estadoDe(nome) { return (_read(KEYS.ESTADO_SYNC, {}) || {})[nome] || null; }
+  function _guardarEstado(nome, estado) {
+    const todos = _read(KEYS.ESTADO_SYNC, {}) || {};
+    if (estado) todos[nome] = estado; else delete todos[nome];
+    localStorage.setItem(KEYS.ESTADO_SYNC, JSON.stringify(todos));
   }
 
-  async function _api(caminho, opcoes = {}, ms = 5000) {
+  /** Nome da coleção guardada numa chave do localStorage, ou undefined. */
+  function colecaoDaChave(chave) { return COLECOES[chave]; }
+
+  function getChave() { return _read(KEYS.CHAVE, "") || ""; }
+  function saveChave(chave) { return _write(KEYS.CHAVE, String(chave || "").trim()); }
+
+  function _api(caminho, opcoes = {}, ms = 10000) {
+    // O limite vale até o fim da leitura da resposta, não só até ela começar:
+    // conexão que morre no meio travaria a sincronização para sempre.
     const ctrl = new AbortController();
-    const corta = setTimeout(() => ctrl.abort(), ms);
-    try {
-      return await fetch(`${API}/${caminho}`, { ...opcoes, signal: ctrl.signal, cache: "no-store" });
-    } finally {
-      clearTimeout(corta);
-    }
-  }
-
-  async function _enviar(nome) {
-    const chave = CHAVE_DE[nome];
-    const bruto = localStorage.getItem(chave);
-    if (bruto === null) return;
-    const r = await _api(`colecao/${nome}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dados: JSON.parse(bruto), atualizadoEm: _marca(nome) || Date.now() }),
+    setTimeout(() => ctrl.abort(), ms);
+    return fetch(`${API}/${caminho}`, {
+      ...opcoes,
+      headers: { ...(opcoes.headers || {}), "X-Chave": encodeURIComponent(getChave()) },
+      signal: ctrl.signal,
+      cache: "no-store",
     });
-    if (!r.ok) throw new Error(`servidor recusou ${nome}`);
   }
 
-  /** Junta as gravações de um segundo e manda de uma vez só. */
-  function _agendarEnvio(nome) {
-    pendentes.add(nome);
+  /** Junta as gravações de um segundo e conversa com o servidor uma vez só. */
+  function _agendarEnvio() {
     clearTimeout(timerEnvio);
-    timerEnvio = setTimeout(async () => {
-      if (!servidorOk) return;
-      for (const colecao of [...pendentes]) {
-        try { await _enviar(colecao); pendentes.delete(colecao); }
-        catch (err) { servidorOk = false; }   // tenta de novo na próxima rodada
-      }
-      if (!pendentes.size) ultimaSync = Date.now();
-    }, 1200);
+    timerEnvio = setTimeout(sincronizar, 1200);
   }
 
-  /**
-   * Conversa completa com o servidor: traz o que lá está mais novo, manda
-   * o que aqui está mais novo.
-   * @returns {Promise<{servidor:boolean, trouxe:string[]}>}
-   */
-  async function sincronizar() {
+  /** Itens de fábrica que nunca devem subir, a não ser que um registro os use. */
+  function _exemplos(nome) {
+    if (nome === "impressoras") return DEFAULT_MACHINE_PROFILES;
+    if (nome !== "rolos") return [];
+    const usados = new Set(getRegistros().flatMap((r) =>
+      (r.filamentos || []).map((f) => f.roloId).concat(r.roloId || [])));
+    return DEFAULT_MATERIAL_PROFILES.map(_comoRolo).filter((r) => !usados.has(r.id));
+  }
+
+  /** Calcula o que deve valer para uma coleção, dado o que está no servidor. */
+  function _resolver(nome, aqui, remoto) {
+    const estado = _estadoDe(nome);
+    if (!remoto.dados || (estado && estado.forcar)) return aqui;
+    if (estado) return Sincronia.juntar(estado.base, aqui, remoto.dados);
+    // Primeira conversa. A versão antiga do app guardava a hora da última
+    // alteração: ela diz se ficou algo daqui sem subir.
+    const marca = (_read(KEYS.SYNC, {}) || {})[nome];
+    const modo = marca === undefined ? "juntar" : marca > remoto.atualizadoEm ? "aqui" : "servidor";
+    return Sincronia.primeiroContato(aqui, remoto.dados, modo, _exemplos(nome));
+  }
+
+  /** @returns {Promise<boolean>} true se algo mudou neste aparelho */
+  async function _sincronizarColecao(nome, remoto) {
+    const chave = CHAVE_DE[nome];
+    let mudou = false;
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      // Daqui até o PUT não há espera: ninguém grava no meio da conta.
+      const bruto = localStorage.getItem(chave);
+      if (bruto === null && !remoto.dados) return mudou;
+      const aqui = bruto === null ? null : JSON.parse(bruto);
+      const certo = aqui === null ? remoto.dados : _resolver(nome, aqui, remoto);
+      const forcar = Boolean((_estadoDe(nome) || {}).forcar);
+
+      if (!Sincronia.igual(certo, aqui)) {
+        localStorage.setItem(chave, JSON.stringify(certo));
+        mudou = true;
+      }
+      if (remoto.dados && !forcar) _guardarEstado(nome, { versao: remoto.versao, base: remoto.dados });
+      if (remoto.dados && Sincronia.igual(certo, remoto.dados)) {
+        _guardarEstado(nome, { versao: remoto.versao, base: remoto.dados });
+        return mudou;
+      }
+
+      const r = await _api(`colecao/${nome}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dados: certo, base: remoto.versao }),
+      }, 15000);
+      if (r.ok) {
+        _guardarEstado(nome, { versao: (await r.json()).versao, base: certo });
+        return mudou;
+      }
+      if (r.status !== 409) throw new Error(`o servidor recusou ${nome} (${r.status})`);
+      remoto = await r.json();   // outro aparelho gravou no meio: junta de novo
+    }
+    throw new Error(`${nome} mudou no servidor várias vezes seguidas`);
+  }
+
+  async function _conversar() {
     let remoto;
     try {
       const r = await _api("estado");
+      if (r.status === 401) { situacao = "sem-chave"; return []; }
       if (!r.ok) throw new Error("sem servidor");
       remoto = await r.json();
-      servidorOk = true;
     } catch (err) {
-      servidorOk = false;
-      return { servidor: false, trouxe: [] };
+      situacao = "sem-servidor";
+      return [];
     }
 
     const trouxe = [];
-    for (const [chave, nome] of Object.entries(COLECOES)) {
-      const aqui = _marca(nome);
-      const la = remoto[nome];
+    let falhou = false;
+    // Registros antes dos rolos: é por eles que se sabe se um rolo de exemplo está em uso.
+    for (const nome of Object.values(COLECOES).sort((a, b) => (b === "registros") - (a === "registros"))) {
       try {
-        if (!la) {
-          if (localStorage.getItem(chave) !== null) await _enviar(nome);
-        } else if (la.atualizadoEm > aqui) {
-          localStorage.setItem(chave, JSON.stringify(la.dados));
-          _marcar(nome, la.atualizadoEm);
-          trouxe.push(nome);
-        } else if (aqui > la.atualizadoEm) {
-          await _enviar(nome);
-        }
+        if (await _sincronizarColecao(nome, remoto[nome] || { dados: null, versao: 0, atualizadoEm: 0 })) trouxe.push(nome);
       } catch (err) {
-        servidorOk = false;
+        falhou = true;
+        console.warn(`Calcula.AI: falha ao sincronizar ${nome}`, err);
       }
     }
-    if (servidorOk) {
-      await Fotos.sincronizar().catch(() => {});
-      ultimaSync = Date.now();
+    situacao = falhou ? "erro" : "ok";
+    if (!falhou) ultimaSync = Date.now();
+    Fotos.sincronizar().catch((err) => console.warn("Calcula.AI: falha ao sincronizar as fotos", err));
+    return trouxe;
+  }
+
+  /**
+   * Conversa completa com o servidor. Chamadas ao mesmo tempo dividem a
+   * mesma conversa. No fim avisa a página com o evento "calculaai:sync".
+   * @returns {Promise<{servidor:boolean, trouxe:string[]}>}
+   */
+  function sincronizar() {
+    if (!emAndamento) {
+      emAndamento = _conversar().catch((err) => {
+        situacao = "erro";
+        console.warn("Calcula.AI: a sincronização falhou", err);
+        return [];
+      }).then((trouxe) => {
+        emAndamento = null;
+        document.dispatchEvent(new CustomEvent("calculaai:sync", { detail: { trouxe } }));
+        if (situacao === "ok" && _pendentes()) _agendarEnvio();   // gravaram durante a conversa
+        return { servidor: situacao === "ok", trouxe };
+      });
     }
-    return { servidor: servidorOk, trouxe };
+    return emAndamento;
+  }
+
+  /** Quantas coleções têm algo que o servidor ainda não viu. */
+  function _pendentes() {
+    return Object.entries(COLECOES).filter(([chave, nome]) => {
+      const bruto = localStorage.getItem(chave);
+      const estado = _estadoDe(nome);
+      return bruto !== null && !(estado && !estado.forcar && Sincronia.igual(JSON.parse(bruto), estado.base));
+    }).length;
   }
 
   /* =======================================================================
@@ -305,7 +367,7 @@ const Storage = (() => {
       if (!idValido(id)) throw new Error("código de foto inválido");
       const reg = { id, blob, tipo: blob.type, enviada: false };
       await _por(reg);
-      if (servidorOk) _subir(reg).catch(() => { servidorOk = false; });
+      if (situacao === "ok") _subir(reg).catch(() => {});   // se falhar, vai na próxima conversa
     }
 
     /** Apaga aqui e no servidor. Se o servidor estiver fora, fica anotado. */
@@ -316,7 +378,7 @@ const Storage = (() => {
       const fila = new Set(_read(KEYS.FOTOS_APAGAR, []));
       fila.add(id);
       _write(KEYS.FOTOS_APAGAR, [...fila]);
-      if (servidorOk) _apagarPendentes().catch(() => {});
+      if (situacao === "ok") _apagarPendentes().catch(() => {});
     }
 
     async function _apagarPendentes() {
@@ -357,7 +419,8 @@ const Storage = (() => {
       await _apagarPendentes();
       const aqui = await _todas();
       for (const reg of aqui.filter((r) => !r.enviada)) {
-        await _subir(reg);
+        // Uma foto recusada não pode segurar as outras.
+        await _subir(reg).catch((err) => console.warn("Calcula.AI: foto não subiu", reg.id, err));
       }
       const temAqui = new Set(aqui.map((r) => r.id));
       const precisa = (_read(KEYS.PRODUTOS, []) || [])
@@ -396,7 +459,7 @@ const Storage = (() => {
 
   /** Para a tela de Ajustes mostrar em que pé está. */
   function estadoSync() {
-    return { servidor: servidorOk, ultimaSync, pendentes: pendentes.size };
+    return { situacao, ultimaSync, pendentes: _pendentes() };
   }
 
   // ----------------------------------------------------- Listas do negócio
@@ -405,17 +468,42 @@ const Storage = (() => {
 
   function _lista(key) { return _read(key, []) || []; }
 
-  /**
-   * Na primeira vez, aproveita o catálogo antigo de filamentos — em que cada
-   * item era só um preço por quilo — e transforma cada um num rolo de 1 kg.
-   * Assim ninguém perde o que já tinha cadastrado.
-   */
-  function getRolos() {
-    const atual = _read(KEYS.ROLOS, null);
-    if (atual) return atual;
+  const LER = {
+    rolos: getRolos,
+    produtos: getProdutos,
+    registros: getRegistros,
+    despesas: getDespesas,
+    impressoras: getMachineProfiles,
+  };
 
-    const antigos = _read(KEYS.MATERIAL_PROFILES, null) || DEFAULT_MATERIAL_PROFILES;
-    const convertidos = antigos.map((m) => ({
+  /**
+   * Grava um item só, partindo da lista que está valendo agora. É por aqui
+   * que toda tela salva: gravar a lista que a tela tinha na memória apagaria
+   * o que outra aba ou outro aparelho acabou de lançar.
+   * @param {object} dados os campos a gravar
+   * @param {object} [antes] o item como estava quando a janela abriu: campo
+   *   que ficou igual não é regravado, e a mudança feita em outro lugar vale
+   * @returns {boolean} se o navegador aceitou gravar
+   */
+  function salvarItem(colecao, id, dados, antes) {
+    const lista = LER[colecao]();
+    const i = lista.findIndex((x) => x.id === id);
+    if (i < 0) {
+      lista.push({ ...antes, id, ...dados });
+    } else {
+      const mudou = Object.entries(dados).filter(([campo, v]) => !antes || !Sincronia.igual(v, antes[campo]));
+      lista[i] = { ...lista[i], ...Object.fromEntries(mudou) };
+    }
+    return _write(CHAVE_DE[colecao], lista);
+  }
+
+  function removerItem(colecao, id) {
+    return _write(CHAVE_DE[colecao], LER[colecao]().filter((x) => x.id !== id));
+  }
+
+  /** Um filamento do catálogo antigo (preço por quilo) visto como rolo de 1 kg. */
+  function _comoRolo(m) {
+    return {
       id: m.id || _uid("rolo"),
       nome: m.nome,
       material: "PLA",
@@ -426,20 +514,30 @@ const Storage = (() => {
       dataCompra: "",
       fornecedor: "",
       ativo: true,
-    }));
+    };
+  }
+
+  /**
+   * Na primeira vez, aproveita o catálogo antigo de filamentos — em que cada
+   * item era só um preço por quilo — e transforma cada um num rolo de 1 kg.
+   * Assim ninguém perde o que já tinha cadastrado.
+   */
+  function getRolos() {
+    const atual = _read(KEYS.ROLOS, null);
+    if (atual) return atual;
+
+    const antigos = _read(KEYS.MATERIAL_PROFILES, null);
+    if (!antigos) return DEFAULT_MATERIAL_PROFILES.map(_comoRolo);   // exemplos: não grava
+    const convertidos = antigos.map(_comoRolo);
     _write(KEYS.ROLOS, convertidos);
     return convertidos;
   }
-  function saveRolos(lista) { return _write(KEYS.ROLOS, lista); }
 
   function getProdutos() { return _lista(KEYS.PRODUTOS); }
-  function saveProdutos(lista) { return _write(KEYS.PRODUTOS, lista); }
 
   function getRegistros() { return _lista(KEYS.REGISTROS); }
-  function saveRegistros(lista) { return _write(KEYS.REGISTROS, lista); }
 
   function getDespesas() { return _lista(KEYS.DESPESAS); }
-  function saveDespesas(lista) { return _write(KEYS.DESPESAS, lista); }
 
   function getNegocio() { return { ...DEFAULT_NEGOCIO, ..._read(KEYS.NEGOCIO, {}) }; }
   function saveNegocio(partial) { return _write(KEYS.NEGOCIO, { ...getNegocio(), ...partial }); }
@@ -467,10 +565,10 @@ const Storage = (() => {
 
   // --------------------------------------------------------- Backup (I/O)
 
-  /** Reúne todas as chaves do app (e as fotos) num único objeto. */
+  /** Reúne os dados do app (e as fotos) num único objeto. */
   async function exportAll() {
     const dump = {};
-    Object.values(KEYS).forEach((key) => {
+    Object.values(KEYS).filter((key) => !SO_DAQUI.has(key)).forEach((key) => {
       const raw = localStorage.getItem(key);
       if (raw !== null) dump[key] = JSON.parse(raw);
     });
@@ -497,44 +595,49 @@ const Storage = (() => {
   }
 
   /**
-   * Restaura dados a partir de um backup exportado antes. Valida o formato
-   * antes de sobrescrever o localStorage. Backups antigos (sem fotos) também valem.
+   * Restaura um backup exportado antes. Confere tudo primeiro e só depois
+   * grava. O que for restaurado passa a valer também no servidor, no lugar
+   * do que está lá: é isso que se espera de restaurar um backup.
    * @returns {Promise<{chaves:number, fotos:number}>}
    */
   async function importAll(payload) {
-    if (!payload || typeof payload !== "object" || !payload.data) {
+    if (!payload || typeof payload !== "object" || !payload.data || typeof payload.data !== "object") {
       throw new Error("Arquivo de backup inválido: formato inesperado.");
     }
-    const validKeys = new Set(Object.values(KEYS));
-    let restored = 0;
-    Object.entries(payload.data).forEach(([key, value]) => {
-      if (validKeys.has(key)) {
-        localStorage.setItem(key, JSON.stringify(value));
-        restored++;
+    const aceitas = new Set(Object.values(KEYS).filter((key) => !SO_DAQUI.has(key)));
+    const itens = Object.entries(payload.data).filter(([key]) => aceitas.has(key));
+    if (!itens.length) throw new Error("Nenhum dado reconhecido foi encontrado no arquivo.");
+
+    const LISTAS = new Set(Object.keys(LER).map((nome) => CHAVE_DE[nome]).concat(KEYS.MATERIAL_PROFILES));
+    for (const [key, value] of itens) {
+      if (LISTAS.has(key)) {
+        const ids = Array.isArray(value) ? value.map((x) => x && x.id) : [null];
+        if (!ids.every((id) => typeof id === "string" && id) || new Set(ids).size !== ids.length) {
+          throw new Error(`Arquivo de backup inválido: a lista "${key.replace(PREFIX, "")}" está com defeito.`);
+        }
+      } else if (key !== KEYS.THEME && (!value || typeof value !== "object" || Array.isArray(value))) {
+        throw new Error(`Arquivo de backup inválido: "${key.replace(PREFIX, "")}" está com defeito.`);
       }
-    });
-    if (restored === 0) {
-      throw new Error("Nenhum dado reconhecido foi encontrado no arquivo.");
+    }
+
+    for (const [key, value] of itens) {
+      localStorage.setItem(key, JSON.stringify(value));
+      if (COLECOES[key]) _guardarEstado(COLECOES[key], { forcar: true });
     }
     const fotos = payload.fotos ? await Fotos.importar(payload.fotos) : 0;
-    return { chaves: restored, fotos };
+    return { chaves: itens.length, fotos };
   }
 
   return {
     KEYS,
     uid: _uid,
     getMachineProfiles,
-    saveMachineProfiles,
     getMaterialProfiles,
     saveMaterialProfiles,
     getRolos,
-    saveRolos,
     getProdutos,
-    saveProdutos,
     getRegistros,
-    saveRegistros,
     getDespesas,
-    saveDespesas,
     getNegocio,
     saveNegocio,
     getSettings,
@@ -543,8 +646,13 @@ const Storage = (() => {
     saveTheme,
     downloadExport,
     importAll,
+    salvarItem,
+    removerItem,
     sincronizar,
     estadoSync,
+    colecaoDaChave,
+    getChave,
+    saveChave,
     fotos: Fotos,
   };
 })();

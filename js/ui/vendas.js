@@ -258,10 +258,7 @@ UI.Vendas = (() => {
     const prod = UI.Produtos.produto(dados.produtoId);
     dados.produtoNome = prod ? prod.nome : "";
 
-    if (editando) Object.assign(editando, dados);
-    else registros.push({ id: Storage.uid("reg"), ...dados });
-
-    Storage.saveRegistros(registros);
+    Storage.salvarItem("registros", editando ? editando.id : Storage.uid("reg"), dados, editando);
 
     // O preço definido aqui pode virar o preço padrão do produto, para a
     // próxima venda já vir preenchida.
@@ -272,7 +269,7 @@ UI.Vendas = (() => {
 
     $("dlgVenda").close();
     editando = null;
-    render();
+    load();
     UI.Rolos.atualizar();      // o consumo mudou: o estoque precisa redesenhar
     UI.Produtos.atualizar();   // e o custo médio do produto também
     UI.Painel.atualizar();     // e o fechamento do período
@@ -350,9 +347,8 @@ UI.Vendas = (() => {
 
       if (e.target.closest(".venda-excluir")) {
         if (!confirm("Excluir este registro? O filamento volta para o estoque.")) return;
-        registros = registros.filter((r) => r.id !== reg.id);
-        Storage.saveRegistros(registros);
-        render();
+        Storage.removerItem("registros", reg.id);
+        load();
         UI.Rolos.atualizar();
         UI.Produtos.atualizar();
         UI.Painel.atualizar();

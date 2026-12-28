@@ -140,14 +140,13 @@ UI.Rolos = (() => {
       dataCompra: $("roloData").value,
       fornecedor: $("roloFornecedor").value.trim(),
     };
-    if (editando) Object.assign(editando, dados);
-    else rolos.push({ id: Storage.uid("rolo"), ativo: true, ...dados });
+    if (editando) Storage.salvarItem("rolos", editando.id, dados, editando);
+    else Storage.salvarItem("rolos", Storage.uid("rolo"), { ativo: true, ...dados });
 
-    Storage.saveRolos(rolos);
     $("dlgRolo").close();
     UI.flash(editando ? "Rolo atualizado." : "Rolo cadastrado.");
     editando = null;
-    render();
+    load();
     UI.MaterialRows.refresh();
     UI.recalc();
   }
@@ -164,11 +163,10 @@ UI.Rolos = (() => {
       ? `"${p.nome}" aparece em ${usos} registro${usos === 1 ? "" : "s"} de impressão. Excluir o rolo mantém os registros, mas eles ficam sem filamento. Continuar?`
       : `Excluir "${p.nome}"?`;
     if (!confirm(aviso)) return;
-    rolos = rolos.filter((r) => r.id !== p.id);
-    Storage.saveRolos(rolos);
+    Storage.removerItem("rolos", p.id);
     $("dlgRolo").close();
     editando = null;
-    render();
+    load();
     UI.MaterialRows.refresh();
     UI.recalc();
   }

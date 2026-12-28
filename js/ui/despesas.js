@@ -130,13 +130,10 @@ UI.Despesas = (() => {
       valorUnit: Math.max(0, parseFloat($("despValor").value) || 0),
     };
 
-    if (editando) Object.assign(editando, dados);
-    else despesas.push({ id: Storage.uid("desp"), ...dados });
-
-    Storage.saveDespesas(despesas);
+    Storage.salvarItem("despesas", editando ? editando.id : Storage.uid("desp"), dados, editando);
     $("dlgDespesa").close();
     editando = null;
-    render();
+    load();
     UI.Painel.atualizar();
     UI.flash("Despesa salva.");
   }
@@ -161,9 +158,8 @@ UI.Despesas = (() => {
 
       if (e.target.closest(".desp-excluir")) {
         if (!confirm(`Excluir "${d.descricao}"?`)) return;
-        despesas = despesas.filter((x) => x.id !== d.id);
-        Storage.saveDespesas(despesas);
-        render();
+        Storage.removerItem("despesas", d.id);
+        load();
         UI.Painel.atualizar();
       }
     });
