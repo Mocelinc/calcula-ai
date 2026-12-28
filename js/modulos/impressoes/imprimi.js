@@ -1,6 +1,6 @@
 /* =========================================================================
    Calcula.AI — impressoes/imprimi.js
-   O botão "Imprimi" do produto. As gramas de cada cor já vêm do cadastro ou da
+   O botão "Imprimi" do produto e do pedido. As gramas de cada cor já vêm do cadastro ou da
    última impressão, com o rolo sugerido. A pessoa confere e confirma: só aí o
    estoque baixa. Se deu errado, informa até onde foi e o que aconteceu.
    Público: UI.Imprimi.{ bind, abrir }
@@ -14,13 +14,23 @@ UI.Imprimi = (() => {
   let codigo = "";        // código do registro: dois toques gravam um só
   let destino = "";       // "guardado" | "venda" | "pessoal" | "falha"
   let parte = 0.5;        // até onde a falha foi
+  let pedido = null;      // {pedidoId, itemId, detalhe, pecas, para} quando é para um pedido
 
-  function abrir(p) {
+  /** @param {object} [para] o pedido de onde veio o toque */
+  function abrir(p, para) {
     produto = p;
+    pedido = para || null;
     codigo = Storage.uid("reg");
     parte = 0.5;
     $("tituloImprimi").textContent = p.nome;
-    $("impPecas").value = 1;
+    $("impPedido").hidden = !pedido;
+    $("impPedido").textContent = pedido ? `Para o pedido de ${pedido.para}${pedido.detalhe ? ` · ${pedido.detalhe}` : ""}` : "";
+    // No pedido a venda acontece na entrega: aqui a peça só fica pronta ou falha.
+    $("impDestino").querySelectorAll(".chip").forEach((c) => {
+      c.hidden = Boolean(pedido) && !["guardado", "falha"].includes(c.dataset.destino);
+      if (c.dataset.destino === "guardado") c.textContent = pedido ? "Ficou pronta" : "Pronta, ainda não vendi";
+    });
+    $("impPecas").value = pedido ? pedido.pecas : 1;
     $("impPreco").value = p.precoPadrao || (p.precoSugerido ? p.precoSugerido.toFixed(2) : "");
     $("impCliente").value = "";
     $("impPago").checked = false;
@@ -33,7 +43,7 @@ UI.Imprimi = (() => {
     $("impOrigem").textContent = !receita.length ? "Ainda não sei quanto esta peça gasta. Digite as gramas: na próxima vez elas já vêm."
       : receita.some((f) => !f.roloId) ? "Escolha o rolo que você usou."
       : "";
-    escolherDestino(p.categoria === "venda" ? "guardado" : "pessoal");
+    escolherDestino(pedido || p.categoria === "venda" ? "guardado" : "pessoal");
     $("dlgImprimi").showModal();
   }
 
@@ -97,6 +107,7 @@ UI.Imprimi = (() => {
       linhas: linhas().map((d) => ({ roloId: d.querySelector(".imp-rolo").value, gramas: Contas.num(d.querySelector(".imp-gramas").value) })),
       custoUnit: UI.Produtos.custoMedio(produto), precoUnit: $("impPreco").value,
       cliente: $("impCliente").value.trim(), pago: $("impPago").checked, motivo: $("impMotivo").value,
+      ...(pedido ? { pedidoId: pedido.pedidoId, itemId: pedido.itemId, detalhe: pedido.detalhe } : {}),
     };
   }
 
@@ -132,7 +143,9 @@ UI.Imprimi = (() => {
     e.preventDefault();
     if ($("btnImprimiSalvar").disabled) return;
     const id = codigo;
-    if (!Storage.salvarItem("registros", id, Impressoes.montar(ler(), UI.Rolos.lista()))) {
+    const o = ler();
+    if (destino === "venda") o.clienteId = UI.Clientes.codigoDe(o.cliente);
+    if (!Storage.salvarItem("registros", id, Impressoes.montar(o, UI.Rolos.lista()))) {
       UI.flash("Este navegador não conseguiu guardar. Libere espaço e tente de novo.");
       return;
     }

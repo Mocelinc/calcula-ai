@@ -33,4 +33,11 @@ chown root:1000 "$arquivo.parcial"
 chmod 640 "$arquivo.parcial"
 mv "$arquivo.parcial" "$arquivo"
 find "$destino" -maxdepth 1 -name "servidor-*.tar.gz" -mtime +7 -delete
+
+# Anota a hora para o app avisar quando o backup atrasar. O mv troca o arquivo
+# inteiro, sem seguir atalho que alguem tenha deixado no lugar dele.
+date +%s > "$preparo/ultimo-backup"
+chmod 644 "$preparo/ultimo-backup"
+mv -fT "$preparo/ultimo-backup" /opt/calcula-ai/dados/ultimo-backup \
+  || echo "$(date +%F\ %T) backup feito, mas o app nao sera avisado" >> "$registro"
 echo "$(date +%F\ %T) backup ok $(du -h "$arquivo" | cut -f1)" >> "$registro"

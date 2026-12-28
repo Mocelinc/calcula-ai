@@ -38,7 +38,8 @@ BANCO = pathlib.Path(os.environ.get("CALCULA_BANCO", "/opt/calcula-ai/dados/calc
 CHAVE = os.environ.get("CALCULA_CHAVE", "")
 CHAVE_FATIAMENTO = os.environ.get("CALCULA_CHAVE_FATIAMENTO", "")
 
-LISTAS = {"rolos", "produtos", "registros", "movimentos", "despesas", "impressoras"}
+LISTAS = {"rolos", "produtos", "registros", "movimentos", "despesas", "impressoras",
+          "clientes", "pedidos", "pagamentos"}
 OBJETOS = {"negocio", "ajustes"}
 COLECOES = LISTAS | OBJETOS
 
@@ -177,6 +178,15 @@ def estado():
         linhas = c.execute("select nome, dados, atualizado_em, versao from colecoes").fetchall()
     return {nome: {"dados": json.loads(dados), "atualizadoEm": quando, "versao": versao}
             for nome, dados, quando, versao in linhas}
+
+
+@rotas.get("/backup")
+def backup():
+    """Hora do ultimo backup, que o backup.sh deixa anotada ao lado do banco."""
+    try:
+        return {"ultimo": int((BANCO.parent / "ultimo-backup").read_text().strip()) * 1000}
+    except (OSError, ValueError):
+        return {"ultimo": None}
 
 
 @rotas.put("/colecao/{nome}")

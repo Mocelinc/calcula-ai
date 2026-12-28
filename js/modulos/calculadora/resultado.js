@@ -139,6 +139,27 @@ UI.Result = (() => {
     UI.flash(`"${nome}" salvo com custo de ${Formato.moeda(r.custoAjustado)}. O preço você define na venda.`);
   }
 
+  /**
+   * Leva a peça para um pedido novo, com preço, custo, tempo e gramas. Ela não
+   * vira produto: fica só no pedido, até você querer cadastrar.
+   */
+  function fazerPedido() {
+    if (!lastResult) return;
+    const nome = el.pieceName.value.trim();
+    if (!nome) {
+      el.pieceName.focus();
+      UI.flash("Dê um nome para a peça antes.");
+      return;
+    }
+    const r = lastResult;
+    const rolos = UI.Calc.entrada().materiais;
+    UI.Pedido.editar(null, [{
+      nome, qtd: r.quantidade, precoUnit: Math.round(r.precoFinal * 100) / 100,
+      custoUnit: Math.round(r.custoAjustado * 100) / 100, tempoMin: Math.round(r.tempoImpressaoH / r.divisor * 60),
+      filamentos: r.materiaisDetalhe.map((m, i) => ({ roloId: rolos[i].roloId, pesoUnitG: Math.round(m.pesoG * 100) / 100 })).filter((f) => f.pesoUnitG > 0),
+    }]);
+  }
+
   // ------------------------------------------------------ Copiar orçamento
 
   function bind() {
@@ -147,13 +168,12 @@ UI.Result = (() => {
     $("btnCopyBudget").addEventListener("click", async () => {
       if (!lastResult) return;
       const texto = buildBudgetText(lastResult);
-      try {
-        await navigator.clipboard.writeText(texto);
-        UI.flash("Orçamento copiado! Cole no WhatsApp do cliente.");
-      } catch (err) {
+      if (!await UI.copiar(texto, "Orçamento copiado! Cole no WhatsApp do cliente.")) {
         window.prompt("Copie o orçamento abaixo (Ctrl+C):", texto);
       }
     });
+
+    $("btnFazerPedido").addEventListener("click", fazerPedido);
   }
 
   function buildBudgetText(r) {

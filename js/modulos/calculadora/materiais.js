@@ -84,6 +84,7 @@ UI.MaterialRows = (() => {
       const pesoG = parseFloat(rowEl.querySelector(".material-row-peso").value);
       const precoKg = parseFloat(rowEl.querySelector(".material-row-preco").value);
       return {
+        roloId: profile ? profile.id : "",
         nome: profile ? profile.nome : "Material",
         precoKg: Number.isFinite(precoKg) ? precoKg : 0,
         pesoG: Number.isFinite(pesoG) ? pesoG : 0,

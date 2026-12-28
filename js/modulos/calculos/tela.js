@@ -7,7 +7,7 @@
    O endereço #calculo=CODIGO abre a janela direto, e #calculos abre a lista:
    é assim que o programa do PC (pc/enviar.py) chama esta tela.
    Os cálculos moram só no servidor. Aqui eles não são guardados.
-   Público: UI.Calculos.{ bind, load, atualizar }
+   Público: UI.Calculos.{ bind, load, atualizar, quantos }
    ========================================================================= */
 
 UI.Calculos = (() => {
@@ -38,6 +38,7 @@ UI.Calculos = (() => {
     });
     $("contaMais").hidden = !lista.length;      // no celular a tela fica dentro de Mais
     $("contaMais").textContent = lista.length;
+    UI.Hoje.atualizar();
   }
 
   function render() {
@@ -223,6 +224,7 @@ UI.Calculos = (() => {
         precoSugerido: r.precoSugerido,
         pesoG: r.pesoPorPecaG,
         tempoMin: Math.round(r.tempoPorPecaH * 60),
+        bico: Calculos.bicoDe(calculo),        // junta na fila o que usa o mesmo bico
         filamentos: total.filamentos.map((f) => ({ roloId: e.rolos[f.chave], pesoUnitG: Math.round(f.gramas / e.unidades * 100) / 100 })),
       });
       return Storage.calculos.ligar(calculo, id, e);
@@ -290,5 +292,5 @@ UI.Calculos = (() => {
     if (location.hash) seguirEndereco(); else load();
   }
 
-  return { bind, load, atualizar: render };
+  return { bind, load, atualizar: render, quantos: () => lista.length };
 })();

@@ -11,6 +11,11 @@
      UI.Ficha         filamentos/ficha.js        janela do rolo: extrato, balança, compra, etiqueta
      UI.Imprimi       impressoes/imprimi.js      botão "Imprimi" do produto
      UI.Vendas        impressoes/tela.js         tela Vendas e impressões
+     UI.Vender        impressoes/vender.js       botão "Vendi" de um lote pronto
+     UI.Hoje          hoje/tela.js               tela Hoje
+     UI.Pedidos       pedidos/tela.js            tela Pedidos e a fila
+     UI.Pedido        pedidos/ficha.js           janelas de um pedido
+     UI.Clientes      pedidos/clientes.js        clientes
      UI.Produtos      produtos/tela.js           tela Produtos
      UI.Calculos      calculos/tela.js           tela Para confirmar
      UI.Painel        resultados/painel.js       tela Painel
@@ -121,6 +126,8 @@ const UI = (() => {
 
   /** Cada tela se redesenha ao aparecer — assim nenhuma mostra dado velho. */
   const AO_ABRIR = {
+    hoje: () => UI.Hoje.atualizar(),
+    pedidos: () => UI.Pedidos.atualizar(),
     painel: () => UI.Painel.atualizar(),
     vendas: () => UI.Vendas.atualizar(),
     despesas: () => UI.Despesas.atualizar(),
@@ -170,10 +177,36 @@ const UI = (() => {
     excluir: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
     desfazer: "M9 5L4 10l5 5 M4 10h10a6 6 0 0 1 0 12h-3",
     fechar: "M6 6l12 12 M18 6L6 18",
+    sobe: "M12 20V5 M5 12l7-7 7 7",
+    desce: "M12 4v15 M5 12l7 7 7-7",
     foto: "M3 6h5l2-3h4l2 3h5v14H3z M12 9l4 4-4 4-4-4z",
   };
   function icone(nome) {
     return `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>`;
+  }
+
+  /**
+   * Copia um texto e avisa. O site em casa abre por http, onde o navegador não
+   * libera a cópia direta: aí o texto é selecionado num campo e copiado dele.
+   * @param {HTMLTextAreaElement} [campo] onde o texto já está na tela
+   * @returns {Promise<boolean>} false quando o navegador não deixou copiar
+   */
+  async function copiar(texto, aviso, campo) {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(texto);
+      ok = true;
+    } catch (err) {
+      const t = campo || document.body.appendChild(document.createElement("textarea"));
+      if (!campo) t.value = texto;
+      t.focus();
+      t.select();
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      if (!campo) t.remove();
+    }
+    if (ok) flash(aviso);
+    else if (campo) flash("Não consegui copiar. O texto está selecionado: copie por ele.");
+    return ok;
   }
 
   /** Porta de entrada única para "recalcule tudo". */
@@ -194,6 +227,9 @@ const UI = (() => {
     UI.Vendas.load();
     UI.Despesas.load();
     UI.Painel.atualizar();
+    UI.Pedidos.atualizar();
+    UI.Pedido.atualizar();
+    UI.Hoje.atualizar();
     UI.MaterialRows.refresh();
     recalc();
   }
@@ -224,6 +260,8 @@ const UI = (() => {
     UI.Vendas.load();
     UI.Despesas.load();
     UI.Painel.load();
+    UI.Pedidos.atualizar();
+    UI.Hoje.atualizar();
     UI.MaterialRows.reset();
     UI.Settings.applySaved();
     UI.Calc.start();
@@ -235,6 +273,11 @@ const UI = (() => {
     UI.Produtos.bind();
     UI.Vendas.bind();
     UI.Imprimi.bind();
+    UI.Vender.bind();
+    UI.Pedidos.bind();
+    UI.Pedido.bind();
+    UI.Clientes.bind();
+    UI.Hoje.bind();
     UI.Despesas.bind();
     UI.Painel.bind();
     UI.MaterialRows.bind();
@@ -249,7 +292,7 @@ const UI = (() => {
     UI.Calculos.bind();
   }
 
-  return { el, $, numVal, escapeHtml, showView, flash, icone,
+  return { el, $, numVal, escapeHtml, showView, flash, icone, copiar,
            isoLocal, ligarPeriodo,
            recalc, recarregarDados, init };
 })();

@@ -20,6 +20,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // minuto, a de depois de salvar ou a do botão em Ajustes.
   document.addEventListener("calculaai:sync", (e) => {
     if (e.detail.trouxe.length) UI.recarregarDados(e.detail.trouxe);
+    else UI.Hoje.atualizar();              // o aviso de sincronização mora lá
+    UI.Hoje.conferirBackup();
     UI.Settings.mostrarSync();
     avisarSincronizacao();
   });

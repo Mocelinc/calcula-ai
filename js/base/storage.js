@@ -19,6 +19,9 @@ const Storage = (() => {
     REGISTROS: PREFIX + "registros",
     MOVIMENTOS: PREFIX + "movimentos",
     DESPESAS: PREFIX + "despesas",
+    CLIENTES: PREFIX + "clientes",
+    PEDIDOS: PREFIX + "pedidos",
+    PAGAMENTOS: PREFIX + "pagamentos",
     NEGOCIO: PREFIX + "negocio",
     SYNC: PREFIX + "sync",               // marcas de hora das versões antigas do app
     ESTADO_SYNC: PREFIX + "estadoSync",  // versão e base de cada coleção
@@ -39,6 +42,9 @@ const Storage = (() => {
     [PREFIX + "registros"]: "registros",
     [PREFIX + "movimentos"]: "movimentos",   // acertos do rolo: balança e "acabou"
     [PREFIX + "despesas"]: "despesas",
+    [PREFIX + "clientes"]: "clientes",
+    [PREFIX + "pedidos"]: "pedidos",
+    [PREFIX + "pagamentos"]: "pagamentos",   // cada valor recebido de um pedido
     [PREFIX + "negocio"]: "negocio",
     [PREFIX + "machineProfiles"]: "impressoras",
     [PREFIX + "settings"]: "ajustes",
@@ -183,6 +189,18 @@ const Storage = (() => {
       } catch (err) { return "falhou"; }
     },
   };
+
+  /**
+   * Quando o servidor fez o último backup, em milissegundos.
+   * @returns {Promise<number|null>} null quando não deu para saber
+   */
+  async function ultimoBackup() {
+    if (!getChave()) return null;
+    try {
+      const r = await _api("backup");
+      return r.ok ? (await r.json()).ultimo : null;
+    } catch (err) { return null; }
+  }
 
   function saveChave(chave) { return _write(KEYS.CHAVE, String(chave || "").trim()); }
 
@@ -500,6 +518,9 @@ const Storage = (() => {
     registros: getRegistros,
     movimentos: getMovimentos,
     despesas: getDespesas,
+    clientes: getClientes,
+    pedidos: getPedidos,
+    pagamentos: getPagamentos,
     impressoras: getMachineProfiles,
   };
 
@@ -567,6 +588,12 @@ const Storage = (() => {
   function getMovimentos() { return _lista(KEYS.MOVIMENTOS); }
 
   function getDespesas() { return _lista(KEYS.DESPESAS); }
+
+  function getClientes() { return _lista(KEYS.CLIENTES); }
+
+  function getPedidos() { return _lista(KEYS.PEDIDOS); }
+
+  function getPagamentos() { return _lista(KEYS.PAGAMENTOS); }
 
   function getNegocio() { return { ...DEFAULT_NEGOCIO, ..._read(KEYS.NEGOCIO, {}) }; }
   function saveNegocio(partial) { return _write(KEYS.NEGOCIO, { ...getNegocio(), ...partial }); }
@@ -668,6 +695,9 @@ const Storage = (() => {
     getRegistros,
     getMovimentos,
     getDespesas,
+    getClientes,
+    getPedidos,
+    getPagamentos,
     getNegocio,
     saveNegocio,
     getSettings,
@@ -685,5 +715,6 @@ const Storage = (() => {
     saveChave,
     fotos: Fotos,
     calculos: Fatiados,
+    ultimoBackup,
   };
 })();

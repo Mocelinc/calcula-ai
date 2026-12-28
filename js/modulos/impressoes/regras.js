@@ -8,6 +8,11 @@
    Tipos de registro: "venda", "pessoal", "guardado" (pronta, ainda não
    vendida) e "falha". Registro com desfeitoEm não vale em conta nenhuma: fica
    só para o histórico do rolo.
+
+   O registro "guardado" é um lote de peças prontas. Vender parte dele não mexe
+   no lote: entra outro registro, com origemId apontando para ele e sem
+   filamento (esse já saiu do rolo quando o lote foi impresso). Quanto resta no
+   lote é sempre uma conta, então dois aparelhos podem vender ao mesmo tempo.
    ========================================================================= */
 
 const Impressoes = (() => {
@@ -48,11 +53,14 @@ const Impressoes = (() => {
     const qtd = Contas.quantidade(reg);
     const fils = filamentosDe(reg);
 
-    const pesoUnitG = fils.reduce((s, f) => s + Contas.num(f.pesoUnitG), 0);
+    // Peça que saiu de um lote pronto traz o peso e o material de lá.
+    const doLote = Boolean(reg.origemId);
+    const pesoUnitG = doLote ? Contas.num(reg.pesoUnitG) : fils.reduce((s, f) => s + Contas.num(f.pesoUnitG), 0);
     const pesoTotalG = pesoUnitG * qtd;
     // O custo do dia fica guardado no registro. Sem ele, vale o do rolo hoje.
     const custoG = (f) => (f.custoG === undefined ? Filamentos.custoPorGrama(mapa.get(f.roloId)) : Contas.num(f.custoG));
-    const custoMaterialUnit = fils.reduce((s, f) => s + Contas.num(f.pesoUnitG) * custoG(f), 0);
+    const custoMaterialUnit = doLote ? Contas.num(reg.custoMaterialUnit)
+      : fils.reduce((s, f) => s + Contas.num(f.pesoUnitG) * custoG(f), 0);
     const custoMaterialTotal = custoMaterialUnit * qtd;
 
     // Custo unitário cheio: o que veio da calculadora quando o produto foi
@@ -71,10 +79,49 @@ const Impressoes = (() => {
              filamentos: fils };
   }
 
-  /** Custo médio de um produto, pela média dos registros já feitos. */
+  /** Quanto da venda já entrou. "Parcial" sem valor informado conta como nada. */
+  function recebidoDe(reg, valorTotal) {
+    if (reg.statusPagamento === "pago") return valorTotal;
+    if (reg.statusPagamento !== "parcial") return 0;
+    return Math.min(valorTotal, Math.max(0, Contas.num(reg.valorRecebido)));
+  }
+
+  // ---------------------------------------------------------- Peças prontas
+
+  /** Quantas peças já saíram de cada lote. @returns {Map<loteId, qtd>} */
+  function saidasDosLotes(registros) {
+    const saidas = new Map();
+    (registros || []).filter((r) => r.origemId && vale(r))
+      .forEach((r) => saidas.set(r.origemId, (saidas.get(r.origemId) || 0) + Contas.quantidade(r)));
+    return saidas;
+  }
+
+  /** Peças que ainda estão no lote. Negativo: venderam mais do que havia. */
+  function restaNoLote(lote, saidas) { return Contas.quantidade(lote) - (saidas.get(lote.id) || 0); }
+
+  /**
+   * O registro da venda de parte de um lote. Custo e peso são os do lote,
+   * congelados; a data é a da venda.
+   * @param {Object} o {data, qtd, precoUnit, cliente, clienteId, statusPagamento, valorRecebido}
+   */
+  function vendaDoLote(lote, o, rolos) {
+    const t = totaisDoRegistro(lote, rolos);
+    return {
+      data: o.data, tipo: "venda", origemId: lote.id,
+      cliente: o.cliente || "", ...(o.clienteId ? { clienteId: o.clienteId } : {}),
+      produtoId: lote.produtoId || "", produtoNome: lote.produtoNome || "", filamentos: [],
+      pesoUnitG: t.pesoUnitG, custoMaterialUnit: t.custoMaterialUnit, custoUnit: t.custoUnit,
+      qtd: Math.max(1, Math.round(Contas.num(o.qtd))), precoUnit: Math.max(0, Contas.num(o.precoUnit)),
+      statusPagamento: o.statusPagamento || "pendente",
+      ...(o.statusPagamento === "parcial" ? { valorRecebido: Math.max(0, Contas.num(o.valorRecebido)) } : {}),
+    };
+  }
+
+  /** Custo médio de um produto, pela média das impressões já feitas. */
   function custoMedioDoProduto(produtoId, registros, rolos) {
+    if (!produtoId) return 0;
     const mapa = Filamentos.mapaDeRolos(rolos);
-    const usos = (registros || []).filter((r) => r.produtoId === produtoId && vale(r) && r.tipo !== "falha");
+    const usos = (registros || []).filter((r) => r.produtoId === produtoId && vale(r) && r.tipo !== "falha" && !r.origemId);
     if (!usos.length) return 0;
     const soma = usos.reduce((s, reg) => s + totaisDoRegistro(reg, mapa).custoUnit, 0);
     return soma / usos.length;
@@ -112,7 +159,7 @@ const Impressoes = (() => {
   function receita(p, registros) {
     const limpa = (lista) => lista.map((f) => ({ roloId: f.roloId, pesoUnitG: Contas.num(f.pesoUnitG) })).filter((f) => f.pesoUnitG > 0);
     if (Array.isArray(p.filamentos) && p.filamentos.length) return limpa(p.filamentos);
-    const ultima = (registros || [])
+    const ultima = !p.id ? null : (registros || [])
       .filter((r) => r.produtoId === p.id && vale(r) && r.tipo !== "falha" && filamentosDe(r).length)
       .reduce((a, r) => (!a || (r.data || "") >= (a.data || "") ? r : a), null);
     if (ultima) return limpa(filamentosDe(ultima));
@@ -123,7 +170,8 @@ const Impressoes = (() => {
    * O registro que o botão "Imprimi" grava. As gramas são as da mesa inteira.
    * Falha vira um registro só, com o que saiu do rolo até parar.
    * @param {Object} o {produto, data, destino, pecas, linhas: [{roloId, gramas}],
-   *                    custoUnit, precoUnit, cliente, pago, parte (0 a 1), motivo}
+   *                    custoUnit, precoUnit, cliente, clienteId, pago, parte (0 a 1), motivo,
+   *                    pedidoId, itemId, detalhe} os três últimos quando é para um pedido
    */
   function montar(o, rolos) {
     const falhou = o.destino === "falha";
@@ -134,6 +182,9 @@ const Impressoes = (() => {
     const venda = o.destino === "venda";
     return {
       data: o.data, tipo: o.destino, cliente: venda ? o.cliente || "" : "",
+      ...(venda && o.clienteId ? { clienteId: o.clienteId } : {}),
+      ...(o.pedidoId ? { pedidoId: o.pedidoId, itemId: o.itemId } : {}),
+      ...(o.detalhe ? { detalhe: o.detalhe } : {}),
       produtoId: o.produto.id, produtoNome: o.produto.nome, filamentos, qtd: divide,
       custoUnit: Math.round(Contas.num(o.custoUnit) * (falhou ? pecas * o.parte : 1) * 100) / 100,
       precoUnit: venda ? Math.max(0, Contas.num(o.precoUnit)) : 0,
@@ -142,6 +193,6 @@ const Impressoes = (() => {
     };
   }
 
-  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, custoMedioDoProduto,
-           custoDoProduto, congelarCusto, receita, montar };
+  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, recebidoDe,
+           saidasDosLotes, restaNoLote, vendaDoLote, custoMedioDoProduto, custoDoProduto, congelarCusto, receita, montar };
 })();

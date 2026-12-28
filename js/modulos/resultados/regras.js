@@ -15,27 +15,34 @@ const Resultados = (() => {
    */
   function indicadores(registros, despesas, rolos, de, ate) {
     const mapa = Filamentos.mapaDeRolos(rolos);
+    const saidas = Impressoes.saidasDosLotes(registros);
+    const pedidosVendidos = new Set();         // pedido com vários itens é uma venda só
     const noPeriodo = (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate));
 
     let faturamento = 0, recebido = 0, aReceber = 0, custoPecas = 0, custoMaterialVendas = 0;
     let pesoVendido = 0, pecasVendidas = 0, vendas = 0;
     const guardado = { pecas: 0, pesoG: 0, custoTotal: 0 };   // prontas, ainda não vendidas
     const falhas = { vezes: 0, pesoG: 0, custoTotal: 0 };
+    let pesoTotal = 0;                         // o que saiu dos rolos no período
     let pesoPessoal = 0, pecasPessoais = 0, custoPessoal = 0, materialPessoal = 0;
 
     noPeriodo.forEach((reg) => {
       const t = Impressoes.totaisDoRegistro(reg, mapa);
+      if (!reg.origemId) pesoTotal += t.pesoTotalG;
       if (reg.tipo === "venda") {
-        vendas++;
+        if (!pedidosVendidos.has(reg.pedidoId)) vendas++;
+        if (reg.pedidoId) pedidosVendidos.add(reg.pedidoId);
         faturamento += t.valorTotal;
         custoPecas += t.custoTotal;
         custoMaterialVendas += t.custoMaterialTotal;
         pesoVendido += t.pesoTotalG;
         pecasVendidas += t.qtd;
-        if (reg.statusPagamento === "pago") recebido += t.valorTotal;
-        else aReceber += t.valorTotal;
+        const entrou = Impressoes.recebidoDe(reg, t.valorTotal);
+        recebido += entrou;
+        aReceber += t.valorTotal - entrou;
       } else if (reg.tipo === "guardado") {
-        guardado.pecas += t.qtd; guardado.pesoG += t.pesoTotalG; guardado.custoTotal += t.custoTotal;
+        const resta = Math.max(0, Impressoes.restaNoLote(reg, saidas));
+        guardado.pecas += resta; guardado.pesoG += t.pesoUnitG * resta; guardado.custoTotal += t.custoUnit * resta;
       } else if (reg.tipo === "falha") {
         falhas.vezes++; falhas.pesoG += t.pesoTotalG; falhas.custoTotal += t.custoTotal;
       } else {
@@ -51,7 +58,6 @@ const Resultados = (() => {
       .reduce((s, d) => s + totalDaDespesa(d), 0);
 
     const lucroVendas = faturamento - custoPecas;
-    const pesoTotal = pesoVendido + pesoPessoal + guardado.pesoG + falhas.pesoG;
 
     return {
       faturamento, recebido, aReceber, custoPecas, lucroVendas,
@@ -122,7 +128,7 @@ const Resultados = (() => {
     (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate)).forEach((reg) => {
       const m = garante(reg.data.slice(0, 7));
       const t = Impressoes.totaisDoRegistro(reg, mapa);
-      m.filamentoG += t.pesoTotalG;
+      if (!reg.origemId) m.filamentoG += t.pesoTotalG;
       if (reg.tipo === "venda") { m.receitas += t.valorTotal; m.custoPecas += t.custoTotal; }
     });
 

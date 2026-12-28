@@ -32,7 +32,7 @@ UI.Painel = (() => {
 
   function render() {
     if (!$("painelDestaques")) return;
-    const registros = Storage.getRegistros().filter(Impressoes.vale);
+    const registros = UI.Pedidos.registros().filter(Impressoes.vale);
     const despesas = Storage.getDespesas();
     const rolos = UI.Rolos.lista();
     const ind = Resultados.indicadores(registros, despesas, rolos, de(), ate());
@@ -200,10 +200,12 @@ UI.Painel = (() => {
       .filter((r) => r.tipo === "venda" && r.statusPagamento !== "pago")
       .sort((a, b) => (a.data < b.data ? -1 : 1))
       .forEach((r) => {
-        const t = Impressoes.totaisDoRegistro(r, rolosMapa);
+        const total = Impressoes.totaisDoRegistro(r, rolosMapa).valorTotal;
+        const falta = total - Impressoes.recebidoDe(r, total);
+        if (falta < 0.005) return;
         const prod = UI.Produtos.produto(r.produtoId);
         const nome = prod ? prod.nome : r.produtoNome || "Venda";
-        itens.push({ ordem: 1000, html: `<span class="selo selo-${r.statusPagamento}">${r.statusPagamento === "parcial" ? "parcial" : "a receber"}</span><span><strong>${escapeHtml(nome)}</strong> <small>${escapeHtml(r.cliente || "sem cliente")} · ${Formato.diaMes(r.data)} · ${moeda(t.valorTotal)}</small></span>` });
+        itens.push({ ordem: 1000, html: `<span class="selo selo-${r.statusPagamento}">${r.statusPagamento === "parcial" ? "parcial" : "a receber"}</span><span><strong>${escapeHtml(nome)}</strong> <small>${escapeHtml(r.cliente || "sem cliente")} · ${Formato.diaMes(r.data)} · ${falta < total ? `falta ${moeda(falta)} de ` : ""}${moeda(total)}</small></span>` });
       });
 
     itens.sort((a, b) => a.ordem - b.ordem);
