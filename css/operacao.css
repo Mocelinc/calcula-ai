@@ -253,6 +253,7 @@
 .linha-conta .boa { color: var(--success); }
 .linha-conta .ruim { color: var(--danger); }
 .linha-conta small { color: var(--text-muted); font-weight: 400; margin: 0 5px; }
+.linha-conta small.sub, .linha-conta .num small { display: block; margin: 0; }
 .linha-conta .variacao { font-size: var(--fs-xs); font-weight: 700; }
 .linha-conta .variacao.boa { color: var(--success); }
 .linha-conta .variacao.ruim { color: var(--danger); }

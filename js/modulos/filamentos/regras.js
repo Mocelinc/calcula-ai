@@ -140,6 +140,41 @@ const Filamentos = (() => {
     }));
   }
 
+  /**
+   * O que comprar. Junta os rolos de mesmo material e cor, de qualquer marca:
+   * se o preto de uma marca acaba e há outro fechado, não falta preto. Filamento
+   * que acabou só entra se foi usado nos últimos 90 dias.
+   * @param {function} estado rolo → estadoDoRolo
+   * @param {string} hoje aaaa-mm-dd
+   * @returns {Array<{nome, restante, diasRestantes, preco, fornecedor}>} o mais urgente primeiro;
+   *   nome, preço e fornecedor são os do último rolo comprado
+   */
+  function paraComprar(rolos, registros, estado, config, hoje) {
+    const cfg = config || {};
+    const limite = Contas.num(cfg.limiteEstoqueBaixoPct) || 20;
+    const corte = new Date(new Date(`${hoje}T00:00:00Z`).getTime() - 90 * 86400000).toISOString().slice(0, 10);
+    const grupos = new Map();
+    (rolos || []).forEach((r) => {
+      const chave = [r.material, r.cor].map(Formato.semAcento).join("|");
+      // Sem material nem cor não dá para dizer que dois rolos são iguais.
+      const grupo = chave === "|" ? r.id : chave;
+      grupos.set(grupo, [...(grupos.get(grupo) || []), r]);
+    });
+    return [...grupos.values()].map((grupo) => {
+      const ativos = grupo.filter((r) => r.ativo !== false).map(estado);
+      const restante = ativos.reduce((s, e) => s + e.restante, 0);
+      const porDia = ativos.reduce((s, e) => s + e.consumoDiarioG, 0);
+      const ultimo = grupo.reduce((a, r) => ((r.dataCompra || "") >= (a.dataCompra || "") ? r : a));
+      const cheio = Contas.num(ultimo.pesoInicialG);
+      const diasRestantes = porDia > 0 ? Math.floor(restante / porDia) : null;
+      const usado = (registros || []).some((reg) => reg.data >= corte && grupo.some((r) => Impressoes.gramasDoRolo(reg, r.id) > 0));
+      const falta = ativos.length
+        ? restante <= cheio * limite / 100 || (diasRestantes !== null && diasRestantes <= Contas.num(cfg.alertaTerminoDias))
+        : usado;
+      return { falta, nome: nomeDoTipo(ultimo), restante, diasRestantes, preco: Contas.num(ultimo.custoTotal), fornecedor: ultimo.fornecedor || "" };
+    }).filter((g) => g.falta).map(({ falta, ...g }) => g).sort((a, b) => a.restante - b.restante);
+  }
+
   // ------------------------------------------------------- Sugestão e balança
 
   /**
@@ -171,6 +206,6 @@ const Filamentos = (() => {
   function campoDoCarretel(rolo) { return `carretel_${Formato.semAcento(rolo.marca) || "sem marca"}`; }
 
   return { mapaDeRolos, custoPorGrama, custoPorKg, consumoDoRolo, extrato, estadoDoRolo,
-           codigoDe, proximosCodigos, nomeDoTipo, chaveDoTipo, tipos, comprar,
+           codigoDe, proximosCodigos, nomeDoTipo, chaveDoTipo, tipos, comprar, paraComprar,
            escolherRolo, acertoPorPeso, campoDoCarretel };
 })();

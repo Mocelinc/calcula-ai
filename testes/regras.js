@@ -405,6 +405,36 @@ teste("por hora: o Imprimi guarda o tempo por peça, e a falha guarda o que rodo
   igual("tempoMin" in Impressoes.montar({ ...o, destino: "venda", produto: { id: "p", nome: "x" } }, [ROLO]), false);
 });
 
+// ------------------------------------------------------- Falhas e compras
+
+teste("falhas: taxa por produto e por filamento", () => {
+  const rolos = [{ ...ROLO, nome: "P01 Preto", cor: "Preto" }, { ...ROLO, id: "r2", nome: "P02 Verde", cor: "Verde" }];
+  const reg = (tipo, produtoId, ids) => ({ data: "2026-10-10", tipo, produtoId, produtoNome: produtoId, qtd: 1, custoUnit: 2, filamentos: ids.map((roloId) => ({ roloId, pesoUnitG: 10 })) });
+  const f = Resultados.taxaDeFalha([reg("venda", "a", ["r1"]), reg("pessoal", "a", ["r1", "r2"]), reg("falha", "a", ["r1", "r1"]), reg("guardado", "b", ["r2"]),
+    { ...reg("falha", "b", ["r2"]), desfeitoEm: "2026-10-11" }], [], rolos, ...NO_MES);
+  igual([f.total.impressoes, f.total.falhas, f.total.pct, f.total.pesoG, f.total.custoTotal], [4, 1, 25, 20, 2]);
+  igual(f.produtos.map((l) => [l.nome, l.falhas, l.impressoes]), [["a", 1, 3]]);
+  igual(f.filamentos.map((l) => [l.nome, l.falhas, l.impressoes]), [["Preto", 1, 3]]);
+  igual(Resultados.taxaDeFalha([], [], [], ...NO_MES).total.pct, 0);
+});
+const comprar = (rolos, regs = [], config = { limiteEstoqueBaixoPct: 20, alertaTerminoDias: 15 }) =>
+  Filamentos.paraComprar(rolos, regs, (r) => Filamentos.estadoDoRolo(r, regs, config, []), config, "2026-10-31");
+const usou = (roloId, gramas, data = "2026-10-10") => ({ data, tipo: "pessoal", qtd: 1, filamentos: [{ roloId, pesoUnitG: gramas }] });
+teste("comprar: outro rolo da mesma cor evita a compra, de qualquer marca", () => {
+  const a = { ...ROLO, nome: "P01 Marca Preto", material: "PLA", cor: "Preto", marca: "A", dataCompra: "2020-01-01" };
+  const b = { ...a, id: "r2", nome: "P02 Outro Preto", marca: "B" };
+  const quase = [usou("r1", 900)];
+  igual(comprar([a, b], quase), []);
+  const [i] = comprar([a, { ...b, cor: "Verde" }], quase);
+  igual([i.nome, i.restante, i.preco], ["Marca Preto", 100, 100]);
+});
+teste("comprar: filamento que acabou some da lista se você parou de usar", () => {
+  const velho = { ...ROLO, nome: "P01 Rosa", material: "PLA", cor: "Rosa", ativo: false };
+  igual(comprar([velho], [usou("r1", 990, "2026-10-01")]).map((i) => [i.nome, i.restante]), [["Rosa", 0]]);
+  igual(comprar([velho], [usou("r1", 990, "2026-05-01")]), []);
+  igual(comprar([]), []);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);

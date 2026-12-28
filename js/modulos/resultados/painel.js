@@ -52,6 +52,8 @@ UI.Painel = (() => {
     ranking(linhas);
     produtos(linhas);
     estoque(rolos);
+    comprar(registros, rolos);
+    falhas(Resultados.taxaDeFalha(registros, UI.Produtos.lista(), rolos, de(), ate()));
     mensal(Resultados.resumoMensal(registros, despesas, rolos, de(), ate(), impressoras));
   }
 
@@ -320,6 +322,38 @@ UI.Painel = (() => {
         sub: `${Formato.gramasInteiras(x.e.restante)} (${Formato.pct(x.e.pct)})${previsao(x.e)}`,
       }));
     barras("painelEstoque", itens, "Todos os rolos com folga. Nada para repor agora.");
+  }
+
+  /** Olha o estoque de hoje, não o período. */
+  function comprar(registros, rolos) {
+    const itens = Filamentos.paraComprar(rolos, registros, UI.Rolos.estado, Storage.getNegocio(), UI.isoLocal(new Date()));
+    if (!itens.length) {
+      $("painelComprar").innerHTML = '<li class="nota">Nenhum filamento para comprar agora.</li>';
+      return;
+    }
+    preencherLinhas("painelComprar", [
+      ...itens.map((i) => [
+        `${escapeHtml(i.nome)} <small class="sub">${i.restante > 0 ? `restam ${Formato.gramasInteiras(i.restante)}${previsao(i)}` : "acabou"}${i.fornecedor ? ` · ${escapeHtml(i.fornecedor)}` : ""}</small>`,
+        i.preco ? moeda(i.preco) : "sem preço"]),
+      ["Um rolo de cada", moeda(itens.reduce((s, i) => s + i.preco, 0)), "total"],
+    ]);
+  }
+
+  function falhas(f) {
+    const quanto = (l) => `${l.falhas} de ${l.impressoes} · ${Formato.pct(l.pct)}`;
+    const nota = !f.total.impressoes ? "Nenhuma impressão no período."
+      : `Nenhuma falha registrada em ${f.total.impressoes} ${f.total.impressoes === 1 ? "impressão" : "impressões"}.`;
+    [["painelFalhasProduto", f.produtos], ["painelFalhasFilamento", f.filamentos]].forEach(([alvo, linhas]) => {
+      if (!linhas.length) $(alvo).innerHTML = `<li class="nota">${nota}</li>`;
+      else preencherLinhas(alvo, linhas.map((l) => [escapeHtml(l.nome), quanto(l)]));
+    });
+    preencherLinhas("painelFalhasTotal", !f.total.falhas ? [] : [
+      ["Impressões que falharam", quanto(f.total), "subtotal"],
+      ["Filamento perdido", Formato.gramasInteiras(f.total.pesoG)],
+      ["Custo perdido", moeda(f.total.custoTotal)],
+      ["Tempo de impressora perdido", f.total.minutos ? Formato.tempo(f.total.minutos / 60) : "sem dados"],
+    ]);
+    $("cardFalhasTotal").hidden = !f.total.falhas;
   }
 
   // --------------------------------------------------------------- Eventos

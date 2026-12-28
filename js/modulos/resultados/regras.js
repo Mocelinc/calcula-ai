@@ -203,5 +203,43 @@ const Resultados = (() => {
              lucroHora: minutos > 0 ? soma("lucroComTempo") / (minutos / 60) : null };
   }
 
-  return { totalDaDespesa, recebidoDe, jaNoCusto, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking, porHora };
+  /**
+   * De cada impressão lançada, quantas falharam. Um registro é uma impressão,
+   * com uma peça ou com a mesa cheia. Peça de duas cores conta nos dois filamentos.
+   * @returns {{total, produtos: Array, filamentos: Array}} cada linha com
+   *   {nome, impressoes, falhas, pct}; as listas só trazem quem já falhou
+   */
+  function taxaDeFalha(registros, produtos, rolos, de, ate) {
+    const mapa = Filamentos.mapaDeRolos(rolos);
+    const cadastro = new Map((produtos || []).map((p) => [p.id, p]));
+    const total = { impressoes: 0, falhas: 0, pesoG: 0, custoTotal: 0, minutos: 0 };
+    const porProduto = new Map(), porFilamento = new Map();
+    const conta = (linhas, chave, nome, falhou) => {
+      const l = linhas.get(chave) || { nome, impressoes: 0, falhas: 0 };
+      l.impressoes++;
+      if (falhou) l.falhas++;
+      linhas.set(chave, l);
+    };
+    (registros || []).filter((r) => Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate)).forEach((reg) => {
+      const falhou = reg.tipo === "falha";
+      const produto = cadastro.get(reg.produtoId);
+      total.impressoes++;
+      if (falhou) {
+        const t = Impressoes.totaisDoRegistro(reg, mapa);
+        total.falhas++; total.pesoG += t.pesoTotalG; total.custoTotal += t.custoTotal;
+        total.minutos += Impressoes.minutosDoRegistro(reg, produto);
+      }
+      conta(porProduto, reg.produtoId || reg.produtoNome || "—", (produto && produto.nome) || reg.produtoNome || "—", falhou);
+      const tipos = new Map(Impressoes.filamentosDe(reg).map((f) => mapa.get(f.roloId)).filter(Boolean)
+        .map((r) => [Filamentos.chaveDoTipo(r), Filamentos.nomeDoTipo(r)]));
+      tipos.forEach((nome, chave) => conta(porFilamento, chave, nome, falhou));
+    });
+    const linhas = (m) => [...m.values()].filter((l) => l.falhas > 0)
+      .map((l) => ({ ...l, pct: (l.falhas / l.impressoes) * 100 }))
+      .sort((a, b) => b.pct - a.pct || b.falhas - a.falhas);
+    return { total: { ...total, pct: total.impressoes ? (total.falhas / total.impressoes) * 100 : 0 },
+             produtos: linhas(porProduto), filamentos: linhas(porFilamento) };
+  }
+
+  return { totalDaDespesa, recebidoDe, jaNoCusto, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking, porHora, taxaDeFalha };
 })();
