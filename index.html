@@ -36,29 +36,37 @@
   </div>
 
   <nav class="side-nav" aria-label="Navegação principal">
-    <button type="button" class="nav-item" data-view="painel">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 21h20"/></svg> Painel
+    <button type="button" class="nav-item is-active" data-view="hoje">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg> Hoje
     </button>
-    <button type="button" class="nav-item is-active" data-view="calc">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l3 3v14l-3 3H7l-3-3V5z M8 6h8v4H8z M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Calculadora
-    </button>
-    <button type="button" class="nav-item" data-view="vendas">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6M9 12h6"/></svg> Vendas
+    <button type="button" class="nav-item" data-view="pedidos">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9z M9 5H5v16h14V5h-4 M8 12h8M8 16h5"/></svg> Pedidos
     </button>
     <button type="button" class="nav-item" data-view="filaments">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z M10 9h4l2 2v2l-2 2h-4l-2-2v-2z"/></svg> Estoque
     </button>
+    <button type="button" class="nav-item" data-view="produtos">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos
+    </button>
     <button type="button" class="nav-item nav-secundario" data-view="calculos" hidden>
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M9 8h6M9 12h3 M9 17l2 2 5-5"/></svg> Para confirmar <span class="nav-conta"></span>
+    </button>
+    <button type="button" class="nav-item nav-secundario" data-view="calc">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l3 3v14l-3 3H7l-3-3V5z M8 6h8v4H8z M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Calculadora
+    </button>
+    <button type="button" class="nav-item nav-secundario" data-view="vendas">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6M9 12h6"/></svg> Vendas
+    </button>
+
+    <span class="nav-grupo">Resultados</span>
+    <button type="button" class="nav-item nav-secundario" data-view="painel">
+      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 21h20"/></svg> Painel
     </button>
     <button type="button" class="nav-item nav-secundario" data-view="despesas">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas
     </button>
 
     <span class="nav-grupo">Cadastros</span>
-    <button type="button" class="nav-item nav-secundario" data-view="produtos">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos
-    </button>
     <button type="button" class="nav-item nav-secundario" data-view="printers">
       <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras
     </button>
@@ -88,9 +96,57 @@
 <main class="app-main">
 
   <!-- ---------------------------------------------------------------- -->
+  <!-- TELA: HOJE                                                       -->
+  <!-- ---------------------------------------------------------------- -->
+  <section class="view view-list" id="view-hoje">
+    <header class="view-header">
+      <div>
+        <h2>Hoje</h2>
+        <p class="hint">Só o que pede uma ação sua.</p>
+      </div>
+      <button type="button" id="btnHojeNovo" class="btn btn-primary">＋ Novo pedido</button>
+    </header>
+    <div class="hoje-blocos" id="hojeBlocos"></div>
+    <p class="vazio" id="hojeVazio" hidden>Tudo em dia. Pedido com prazo perto, peça para imprimir e filamento acabando aparecem aqui.</p>
+  </section>
+
+  <!-- ---------------------------------------------------------------- -->
+  <!-- TELA: PEDIDOS                                                    -->
+  <!-- ---------------------------------------------------------------- -->
+  <section class="view view-list" id="view-pedidos" hidden>
+    <header class="view-header">
+      <div>
+        <h2>Pedidos</h2>
+        <p class="hint">O que os clientes pediram e em que pé está.</p>
+      </div>
+      <div class="cabecalho-botoes">
+        <button type="button" id="btnCalcularPeca" class="btn btn-ghost">Calcular uma peça</button>
+        <button type="button" id="btnNovoPedido" class="btn btn-primary">＋ Novo pedido</button>
+      </div>
+    </header>
+
+    <div class="resumo-linha" id="resumoPedidos"></div>
+
+    <div class="barra-filtros">
+      <div class="chip-row" id="vistaPedidos" role="group" aria-label="Mostrar">
+        <button type="button" class="chip is-active" data-vista="abertos">Em aberto</button>
+        <button type="button" class="chip" data-vista="orcamentos">Orçamentos</button>
+        <button type="button" class="chip" data-vista="fila">Fila de impressão</button>
+        <button type="button" class="chip" data-vista="receber">Falta receber</button>
+        <button type="button" class="chip" data-vista="entregues">Entregues</button>
+        <button type="button" class="chip" data-vista="cancelados">Cancelados</button>
+        <button type="button" class="chip" data-vista="clientes">Clientes</button>
+      </div>
+    </div>
+
+    <div class="profile-list" id="listaPedidos"></div>
+    <p class="vazio" id="vazioPedidos" hidden></p>
+  </section>
+
+  <!-- ---------------------------------------------------------------- -->
   <!-- TELA: CALCULADORA                                                -->
   <!-- ---------------------------------------------------------------- -->
-  <section class="view view-calc" id="view-calc">
+  <section class="view view-calc" id="view-calc" hidden>
     <div class="dashboard">
 
       <!-- ESQUERDA: entradas do orçamento, na ordem em que se lê o fatiador -->
@@ -216,7 +272,8 @@
 
           <div class="result-acoes">
             <button type="button" id="btnCopyBudget" class="btn btn-primary">Copiar orçamento</button>
-            <button type="button" id="btnSalvarProduto" class="btn btn-secondary">Salvar como produto</button>
+            <button type="button" id="btnFazerPedido" class="btn btn-secondary">Fazer pedido</button>
+            <button type="button" id="btnSalvarProduto" class="btn btn-ghost">Salvar como produto</button>
           </div>
 
           <dl class="result-stats">
@@ -379,13 +436,15 @@
     <header class="view-header">
       <div>
         <h2>Mais</h2>
-        <p class="hint">Cadastros e configurações.</p>
+        <p class="hint">Calculadora, vendas, resultados e cadastros.</p>
       </div>
     </header>
     <div class="menu-grande">
       <button type="button" class="menu-item nav-item" data-view="calculos" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M9 8h6M9 12h3 M9 17l2 2 5-5"/></svg> Para confirmar <span class="nav-conta"></span></button>
+      <button type="button" class="menu-item nav-item" data-view="calc"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l3 3v14l-3 3H7l-3-3V5z M8 6h8v4H8z M8 14h2M14 14h2M8 18h2M14 18h2"/></svg> Calculadora</button>
+      <button type="button" class="menu-item nav-item" data-view="vendas"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6M9 12h6"/></svg> Vendas e impressões</button>
+      <button type="button" class="menu-item nav-item" data-view="painel"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 21h20"/></svg> Painel</button>
       <button type="button" class="menu-item nav-item" data-view="despesas"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 10h18 M7 15h4"/></svg> Despesas</button>
-      <button type="button" class="menu-item nav-item" data-view="produtos"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg> Produtos</button>
       <button type="button" class="menu-item nav-item" data-view="printers"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4z M6 7v8h12V7 M9 15v3h6v-3 M3 21h18"/></svg> Impressoras</button>
       <button type="button" class="menu-item nav-item" data-view="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1 M15 4v4M9 10v4M17 16v4"/></svg> Ajustes</button>
     </div>
@@ -787,11 +846,11 @@
       </div>
       <div class="field">
         <label for="vendaCliente">Cliente</label>
-        <input type="text" id="vendaCliente" placeholder="ex: Ana" />
+        <input type="text" id="vendaCliente" list="listaClientes" autocomplete="off" />
       </div>
     </div>
 
-    <div class="field">
+    <div class="field" id="campoFilamentos">
       <label>Filamentos usados <span class="hint-inline">peso por peça, em gramas</span></label>
       <div class="venda-filamentos" id="vendaFilamentos"></div>
       <button type="button" class="btn btn-ghost btn-block-sm" id="btnAddFilamentoVenda">＋ Adicionar filamento</button>
@@ -824,6 +883,10 @@
         <option value="pendente">Pendente</option>
         <option value="parcial">Parcial</option>
       </select>
+    </div>
+    <div class="field" id="campoRecebido" hidden>
+      <label for="vendaRecebido">Quanto já recebeu (R$)</label>
+      <input type="number" id="vendaRecebido" min="0" step="0.01" inputmode="decimal" />
     </div>
 
     <p class="hint" id="previaVenda" aria-live="polite"></p>
@@ -1050,9 +1113,41 @@
   </form>
 </dialog>
 
+<!-- A janela do pedido vem antes das outras: as que abrem por cima dela ficam depois -->
+<dialog class="dlg" id="dlgFichaPedido" aria-labelledby="tituloFichaPedido">
+  <div class="dlg-form">
+    <div>
+      <h3 id="tituloFichaPedido">Pedido</h3>
+      <p class="hint" id="fichaPedidoSobre"></p>
+    </div>
+    <p class="calc-mudanca" id="fichaPedidoObs" hidden></p>
+    <ul class="extrato ped-lista" id="fichaPedidoItens"></ul>
+    <ul class="extrato ped-lista ped-conta" id="fichaPedidoConta"></ul>
+    <div class="ficha-acoes">
+      <button type="button" class="btn btn-primary" id="btnPedAprovar">Aprovou</button>
+      <button type="button" class="btn btn-primary" id="btnPedEntregar">Entregar</button>
+      <button type="button" class="btn btn-secondary" id="btnPedReceber">Recebi</button>
+      <button type="button" class="btn btn-ghost" id="btnPedComecei">Comecei a imprimir</button>
+      <button type="button" class="btn btn-ghost" id="btnPedCopiar">Ver o texto</button>
+      <button type="button" class="btn btn-ghost" id="btnPedEditar">Editar</button>
+      <button type="button" class="btn btn-ghost" id="btnPedCancelar">Cancelar pedido</button>
+    </div>
+    <div id="fichaPedidoPagamentosBloco" hidden>
+      <span class="label-como">Pagamentos</span>
+      <ul class="extrato ped-lista" id="fichaPedidoPagamentos"></ul>
+    </div>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Fechar</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="dlg" id="dlgImprimi" aria-labelledby="tituloImprimi">
   <form class="dlg-form" id="formImprimi" autocomplete="off">
-    <h3 id="tituloImprimi">Imprimi</h3>
+    <div>
+      <h3 id="tituloImprimi">Imprimi</h3>
+      <p class="hint" id="impPedido" hidden></p>
+    </div>
 
     <div class="field">
       <span class="label-como">Como foi</span>
@@ -1101,7 +1196,7 @@
         </div>
         <div class="field">
           <label for="impCliente">Cliente <span class="opcional">(opcional)</span></label>
-          <input type="text" id="impCliente" />
+          <input type="text" id="impCliente" list="listaClientes" autocomplete="off" />
         </div>
       </div>
       <label class="check" for="impPago">
@@ -1124,6 +1219,190 @@
     </div>
   </form>
 </dialog>
+
+<dialog class="dlg" id="dlgPedido" aria-labelledby="tituloPedido">
+  <form class="dlg-form" id="formPedido" autocomplete="off">
+    <h3 id="tituloPedido">Novo pedido</h3>
+    <div class="field-row two-col">
+      <div class="field">
+        <label for="pedCliente">Cliente</label>
+        <input type="text" id="pedCliente" list="listaClientes" />
+      </div>
+      <div class="field">
+        <label for="pedPrazo">Entregar até <span class="opcional">(opcional)</span></label>
+        <input type="date" id="pedPrazo" />
+      </div>
+    </div>
+    <div class="field">
+      <span class="label-como">Peças</span>
+      <div id="pedItens"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnPedidoItem">＋ Outra peça</button>
+    </div>
+    <details class="ped-mais">
+      <summary>Desconto, pagamento e observação</summary>
+      <div class="field-row two-col">
+        <div class="field">
+          <label for="pedCombinado">Valor combinado (R$)</label>
+          <input type="number" id="pedCombinado" min="0" step="0.01" inputmode="decimal" placeholder="a soma das peças" />
+        </div>
+        <div class="field">
+          <label for="pedPagamento">Forma de pagamento</label>
+          <input type="text" id="pedPagamento" placeholder="ex: Pix, metade antes" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="pedObs">Observação <span class="opcional">(só você vê)</span></label>
+        <input type="text" id="pedObs" />
+      </div>
+    </details>
+    <p class="hint" id="previaPedido" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-secondary" id="btnPedidoOrcamento" value="orcamento">Salvar como orçamento</button>
+      <button type="submit" class="btn btn-primary" id="btnPedidoAprovado" value="aprovado">Já está aprovado</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgReceber" aria-labelledby="tituloReceber">
+  <form class="dlg-form" id="formReceber" autocomplete="off">
+    <div>
+      <h3 id="tituloReceber">Recebi</h3>
+      <p class="hint" id="receberDe"></p>
+    </div>
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="receberValor">Quanto entrou (R$)</label>
+        <input type="number" id="receberValor" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="field">
+        <label for="receberData">Data</label>
+        <input type="date" id="receberData" />
+      </div>
+      <div class="field">
+        <label for="receberForma">Como</label>
+        <select id="receberForma">
+          <option value="">Não anotar</option>
+          <option>Pix</option>
+          <option>Dinheiro</option>
+          <option>Cartão</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint" id="previaReceber" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="btnReceberSalvar">Anotar pagamento</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgEntregar" aria-labelledby="tituloEntregar">
+  <form class="dlg-form" id="formEntregar">
+    <div>
+      <h3 id="tituloEntregar">Entregar</h3>
+      <p class="hint" id="entregarPara"></p>
+    </div>
+    <div class="field">
+      <span class="label-como">Quantas vão agora</span>
+      <div id="entregarItens"></div>
+    </div>
+    <label class="check" for="entregarPago" id="entregarPagoCampo">
+      <input type="checkbox" id="entregarPago" />
+      <span id="entregarPagoTexto"></span>
+    </label>
+    <p class="hint" id="previaEntregar" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="btnEntregarSalvar">Entreguei</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgOrcamento" aria-labelledby="tituloOrcamento">
+  <div class="dlg-form">
+    <div>
+      <h3 id="tituloOrcamento">Texto para o cliente</h3>
+      <p class="hint">Copie e cole na conversa. Nada é enviado sozinho.</p>
+    </div>
+    <textarea id="orcamentoTexto" class="orcamento-texto" rows="11" aria-labelledby="tituloOrcamento"></textarea>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Fechar</button>
+      <button type="button" class="btn btn-primary" id="btnOrcamentoCopiar">Copiar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlgVender" aria-labelledby="tituloVender">
+  <form class="dlg-form" id="formVender" autocomplete="off">
+    <h3 id="tituloVender">Vendi</h3>
+    <p class="calc-mudanca" id="venderAviso" hidden></p>
+    <div class="field-row three-col">
+      <div class="field">
+        <label for="venderQtd">Quantas</label>
+        <input type="number" id="venderQtd" min="1" step="1" value="1" inputmode="numeric" />
+        <button type="button" class="btn btn-ghost btn-sm" id="btnVenderTudo">Todas</button>
+      </div>
+      <div class="field">
+        <label for="venderPreco">Preço por peça (R$)</label>
+        <input type="number" id="venderPreco" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="field">
+        <label for="venderCliente">Cliente <span class="opcional">(opcional)</span></label>
+        <input type="text" id="venderCliente" list="listaClientes" />
+      </div>
+    </div>
+    <div class="field">
+      <span class="label-como">Pagamento</span>
+      <div class="chip-row" id="venderPagamento" role="group" aria-label="Pagamento">
+        <button type="button" class="chip" data-pagamento="pago">Já me pagou</button>
+        <button type="button" class="chip" data-pagamento="parcial">Pagou uma parte</button>
+        <button type="button" class="chip" data-pagamento="pendente">Ainda não</button>
+      </div>
+    </div>
+    <div class="field" id="venderCampoRecebido" hidden>
+      <label for="venderRecebido">Quanto já pagou (R$)</label>
+      <input type="number" id="venderRecebido" class="input-curto" min="0" step="0.01" inputmode="decimal" />
+    </div>
+    <p class="hint" id="previaVender" aria-live="polite"></p>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="btnVenderSalvar">Registrar venda</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlgCliente" aria-labelledby="tituloCliente">
+  <form class="dlg-form" id="formCliente" autocomplete="off">
+    <div>
+      <h3 id="tituloCliente">Cliente</h3>
+      <p class="hint" id="cliConta"></p>
+    </div>
+    <div class="field-row two-col">
+      <div class="field">
+        <label for="cliNome">Nome</label>
+        <input type="text" id="cliNome" required />
+      </div>
+      <div class="field">
+        <label for="cliContato">Contato <span class="opcional">(opcional)</span></label>
+        <input type="text" id="cliContato" placeholder="WhatsApp ou Instagram" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="cliObs">Observação <span class="opcional">(opcional)</span></label>
+      <input type="text" id="cliObs" />
+    </div>
+    <ul class="extrato ped-lista" id="cliHistorico"></ul>
+    <div class="dlg-acoes">
+      <button type="button" class="btn btn-ghost dlg-excluir" id="btnArquivarCliente">Tirar da lista</button>
+      <button type="button" class="btn btn-ghost" data-fechar>Cancelar</button>
+      <button type="submit" class="btn btn-primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Nomes que aparecem enquanto se digita em qualquer campo de cliente -->
+<datalist id="listaClientes"></datalist>
 
 <!-- Só aparece no papel -->
 <div id="etiquetas" aria-hidden="true"></div>
@@ -1181,6 +1460,7 @@
 <script src="js/modulos/filamentos/regras.js" defer></script>
 <script src="js/modulos/filamentos/qr.js" defer></script>
 <script src="js/modulos/impressoes/regras.js" defer></script>
+<script src="js/modulos/pedidos/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
 <script src="js/modulos/calculos/regras.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
@@ -1190,6 +1470,11 @@
 <script src="js/modulos/filamentos/ficha.js" defer></script>
 <script src="js/modulos/impressoes/tela.js" defer></script>
 <script src="js/modulos/impressoes/imprimi.js" defer></script>
+<script src="js/modulos/impressoes/vender.js" defer></script>
+<script src="js/modulos/pedidos/tela.js" defer></script>
+<script src="js/modulos/pedidos/ficha.js" defer></script>
+<script src="js/modulos/pedidos/clientes.js" defer></script>
+<script src="js/modulos/hoje/tela.js" defer></script>
 <script src="js/modulos/produtos/tela.js" defer></script>
 <script src="js/modulos/calculos/tela.js" defer></script>
 <script src="js/modulos/resultados/painel.js" defer></script>

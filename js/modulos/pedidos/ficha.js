@@ -103,8 +103,24 @@ UI.Pedido = (() => {
     return p;
   }
 
+  /** Linha com preço ou detalhe, mas sem a peça: sumiria do pedido sem ninguém ver. */
+  function linhaSemPeca() {
+    return linhas().find((d) => {
+      const campo = d.querySelector(".ped-produto");
+      const semNome = campo.value === "outra" ? !d.querySelector(".ped-nome").value.trim() : !campo.value;
+      return semNome && (campo.value === "outra" || d.querySelector(".ped-preco").value || d.querySelector(".ped-detalhe").value.trim());
+    });
+  }
+
   function salvar(situacao) {
     const p = conferir();
+    const vazia = linhaSemPeca();
+    if (vazia) {
+      const campo = vazia.querySelector(".ped-produto");
+      (campo.value === "outra" ? vazia.querySelector(".ped-nome") : campo).focus();
+      UI.flash("Falta dizer qual é a peça desta linha.");
+      return;
+    }
     if (!p.itens.length) { UI.flash("Escolha pelo menos uma peça."); return; }
     if (editando) {
       const e = estado(editando.id);
@@ -149,7 +165,7 @@ UI.Pedido = (() => {
     const e = estado(aberto), p = e.pedido;
     const ativo = Pedidos.emAberto(e);
     $("tituloFichaPedido").textContent = p.cliente || "Sem nome";
-    $("fichaPedidoSobre").innerHTML = `${UI.Pedidos.seloHtml(e)} ${UI.Pedidos.prazoTexto(p)}`;
+    $("fichaPedidoSobre").innerHTML = `${UI.Pedidos.seloHtml(e)} ${UI.Pedidos.prazoTexto(p, ["entregue", "cancelado"].includes(e.situacao))}`;
     $("fichaPedidoObs").textContent = p.obs || "";
     $("fichaPedidoObs").hidden = !p.obs;
     $("fichaPedidoItens").innerHTML = e.itens.map((i) => {

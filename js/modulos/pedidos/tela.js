@@ -54,8 +54,9 @@ UI.Pedidos = (() => {
   const SELO = { orcamento: "", aprovado: "selo-pessoal", imprimindo: "selo-baixo", pronto: "selo-ok", entregue: "selo-ok", cancelado: "" };
   const seloHtml = (e) => `<span class="selo ${SELO[e.situacao]}">${Pedidos.ROTULO[e.situacao]}</span>`;
 
-  /** "entrega 10/01, faltam 3 dias" */
-  function prazoTexto(pedido) {
+  /** "entrega 10/01, faltam 3 dias". Pedido encerrado não conta mais os dias. */
+  function prazoTexto(pedido, encerrado) {
+    if (encerrado) return pedido.prazo ? `prazo ${Formato.diaMes(pedido.prazo)}` : "";
     const dias = Pedidos.diasAte(pedido.prazo, UI.isoLocal(new Date()));
     if (dias === null) return "sem prazo";
     const quando = dias < 0 ? `atrasado ${Formato.plural(-dias, "dia")}` : dias === 0 ? "é hoje" : dias === 1 ? "é amanhã" : `faltam ${dias} dias`;
@@ -89,7 +90,7 @@ UI.Pedidos = (() => {
         <header class="item-card-topo">
           <div>
             <h3>${escapeHtml(p.cliente || "Sem nome")}</h3>
-            <span class="sub ${atrasado ? "ped-atraso" : ""}">${prazoTexto(p)}</span>
+            <span class="sub ${atrasado ? "ped-atraso" : ""}">${prazoTexto(p, ["entregue", "cancelado"].includes(e.situacao))}</span>
           </div>
           ${seloHtml(e)}
         </header>
@@ -142,7 +143,7 @@ UI.Pedidos = (() => {
       <li data-i="${i}">
         <span class="fila-pos">${i + 1}</span>
         <div class="fila-texto">
-          <strong>${l.falta}x ${escapeHtml(l.item.nome)}</strong>${l.item.detalhe ? ` <small>${escapeHtml(l.item.detalhe)}</small>` : ""}
+          <strong>${l.falta}x ${escapeHtml(l.item.nome)}</strong>${l.item.detalhe ? ` <small class="na-linha">${escapeHtml(l.item.detalhe)}</small>` : ""}
           <small>${escapeHtml(l.pedido.cliente || "Sem nome")} · ${prazoTexto(l.pedido)}</small>
           <small>${[l.minutos ? Formato.tempo(l.minutos / 60) : "", escapeHtml(roloTexto(l))].filter(Boolean).join(" · ")}</small>
         </div>

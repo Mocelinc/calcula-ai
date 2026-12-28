@@ -172,6 +172,21 @@ class Movimentos(Base):
         self.assertEqual(self.gravar("movimentos", {}, 1)[0], 422)
 
 
+class Pedidos(Base):
+    def test_clientes_pedidos_e_pagamentos_sincronizam(self):
+        for nome in ("clientes", "pedidos", "pagamentos"):
+            itens = [{"id": f"{nome}-1", "valor": 10}]
+            self.assertEqual(self.gravar(nome, itens, 0)[0], 200)
+            self.assertEqual(self.pedir("GET", "estado")[1][nome]["dados"], itens)
+            self.assertEqual(self.gravar(nome, itens, 0)[0], 409)
+
+    def test_hora_do_backup(self):
+        self.assertEqual(self.pedir("GET", "backup"), (200, {"ultimo": None}))
+        (self.banco.parent / "ultimo-backup").write_text("1798480000\n")
+        self.assertEqual(self.pedir("GET", "backup"), (200, {"ultimo": 1798480000000}))
+        self.assertEqual(self.pedir("GET", "backup", chave="errada")[0], 401)
+
+
 class Fotos(Base):
     def test_ciclo_da_foto(self):
         self.assertEqual(self.pedir("PUT", "foto/f1", b"imagem", tipo="image/webp")[0], 200)

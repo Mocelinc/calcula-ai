@@ -25,6 +25,12 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Custo, lucro e gramas de um registro de impressão | `js/modulos/impressoes/regras.js` |
 | Tela Vendas e impressões, desfazer um registro | `js/modulos/impressoes/tela.js` |
 | Botão "Imprimi" do produto, com a falha | `js/modulos/impressoes/imprimi.js` |
+| Botão "Vendi": vender um lote pronto, inteiro ou em partes | `js/modulos/impressoes/vender.js` |
+| Situação do pedido, fila, entrega, pagamento, texto do orçamento | `js/modulos/pedidos/regras.js` |
+| Tela Pedidos e a fila de impressão | `js/modulos/pedidos/tela.js` |
+| Janelas do pedido: criar, acompanhar, receber, entregar | `js/modulos/pedidos/ficha.js` |
+| Clientes | `js/modulos/pedidos/clientes.js` |
+| Tela Hoje | `js/modulos/hoje/tela.js` |
 | Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/modulos/produtos/tela.js` |
 | Peças fatiadas: somar mesas, sugerir rolo, preparar a conta | `js/modulos/calculos/regras.js` |
 | Tela Para confirmar (cadastrar, ligar a um produto ou descartar) | `js/modulos/calculos/tela.js` |
@@ -71,6 +77,9 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
   inteira que a tela tem na memória apaga o que outra aba ou outro aparelho lançou.
 - **Nada vira produto sozinho.** Peça fatiada é só um cálculo até a pessoa dizer que sim, e
   descartar apaga de verdade. Preço de venda nunca muda sem ela.
+- **Situação de pedido é conta, não campo.** Só "orçamento", "aprovado" e "cancelado" são
+  guardados. Imprimindo, pronto e entregue saem das impressões e entregas. Vender peça de um
+  lote cria uma venda com `origemId`, sem filamento: ele já saiu do rolo na impressão.
 - **Mexeu em regra ou na API, rode os testes.** `python testes/test_api.py` para a API,
   `python testes/test_enviar.py` para o programa do PC e
   `testes/index.html` no navegador para custo, saldo e sincronização. Para ver o app com um

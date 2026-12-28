@@ -155,6 +155,9 @@ const UI = (() => {
    * @param {function} [acao] o que o botão faz
    */
   function flash(msg, rotulo, acao) {
+    // Janela aberta cobre a página inteira: o aviso vai para dentro da de cima.
+    const janelas = document.querySelectorAll("dialog[open]");
+    (janelas[janelas.length - 1] || document.body).append(el.copyFeedback);
     el.copyFeedback.textContent = msg;
     if (rotulo) {
       const b = document.createElement("button");

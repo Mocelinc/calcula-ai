@@ -335,6 +335,113 @@ teste("fatiado: nome da cor", () => {
   igual(["#D7191C", "#FFFFFF", "#0033CC", "#FFD700", null].map(Calculos.nomeDaCor), ["vermelho", "branco", "azul", "amarelo", ""]);
 });
 
+// --------------------------------------------------------------- Pedidos
+
+const LOTE = { id: "reg-lote", data: "2026-12-01", tipo: "guardado", produtoId: "p1", produtoNome: "Vaso", filamentos: [{ roloId: "r1", pesoUnitG: 50, custoG: 0.1 }], qtd: 5, custoUnit: 8 };
+const PEDIDO = { id: "ped-a", cliente: "Ana", situacao: "aprovado", criadoEm: "2026-12-01", prazo: "2026-12-20",
+  itens: [{ id: "item-1", produtoId: "p1", nome: "Vaso", qtd: 3, precoUnit: 20 }] };
+const pagou = (valor, extra) => ({ id: `pag-${valor}`, pedidoId: "ped-a", valor, data: "2026-12-02", ...extra });
+const entrega = (e, n) => Pedidos.vendasDaEntrega(e, { "item-1": n }, "2026-12-10", [ROLO]).map((v) => ({ id: v.id, ...v.dados }));
+
+teste("pedido: vai do orçamento à entrega sem ninguém mudar a situação à mão", () => {
+  const como = (p, regs) => Pedidos.situacoes([p], regs, []).get("ped-a");
+  igual(como({ ...PEDIDO, situacao: "orcamento" }, [LOTE]).situacao, "orcamento");
+  igual(como(PEDIDO, []).situacao, "aprovado");
+  igual(como({ ...PEDIDO, comecouEm: "2026-12-02" }, []).situacao, "imprimindo");
+  igual(como(PEDIDO, [{ ...LOTE, qtd: 2 }]).situacao, "imprimindo");
+  const pronto = como(PEDIDO, [LOTE]);
+  igual([pronto.situacao, pronto.itens[0].prontas, pronto.itens[0].falta], ["pronto", 3, 0]);
+  igual(como(PEDIDO, [LOTE, ...entrega(pronto, 2)]).itens[0].entregues, 2);
+  igual(como(PEDIDO, [LOTE, ...entrega(pronto, 3)]).situacao, "entregue");
+  igual(como({ ...PEDIDO, situacao: "cancelado" }, [LOTE]).situacao, "cancelado");
+});
+teste("pedido: entregar não tira filamento de novo e leva o custo do lote", () => {
+  const e = Pedidos.situacoes([PEDIDO], [LOTE], []).get("ped-a");
+  const vendas = entrega(e, 3);
+  perto(Filamentos.estadoDoRolo(ROLO, [LOTE, ...vendas], {}).restante, 750);
+  const t = Impressoes.totaisDoRegistro(vendas[0], [ROLO]);
+  igual([t.valorTotal, t.custoTotal, t.pesoTotalG], [60, 24, 150]);
+  perto(Impressoes.restaNoLote(LOTE, Impressoes.saidasDosLotes([LOTE, ...vendas])), 2);
+});
+teste("pedido: a mesma entrega em dois aparelhos cai no mesmo código", () => {
+  const e = Pedidos.situacoes([PEDIDO], [LOTE], []).get("ped-a");
+  igual(entrega(e, 3)[0].id, entrega(e, 3)[0].id); igual(entrega(e, 3)[0].id.length > 0, true);
+  igual(entrega(e, 99)[0].qtd, 3); igual(entrega(e, 0), []);
+});
+teste("pedido: desfazer a entrega devolve as peças", () => {
+  const e = Pedidos.situacoes([PEDIDO], [LOTE], []).get("ped-a");
+  const desfeita = entrega(e, 3).map((v) => ({ ...v, desfeitoEm: "2026-12-11" }));
+  igual(Pedidos.situacoes([PEDIDO], [LOTE, ...desfeita], []).get("ped-a").situacao, "pronto");
+});
+teste("pedido: peça sobrando vai para o prazo mais curto, e a de um pedido não vai para outro", () => {
+  const outro = { ...PEDIDO, id: "ped-b", cliente: "Bia", prazo: "2026-12-15" };
+  const [a, b] = ["ped-a", "ped-b"].map((id) => Pedidos.situacoes([PEDIDO, outro], [LOTE], []).get(id).itens[0].prontas);
+  igual([a, b], [2, 3]);
+  const reservado = { ...LOTE, pedidoId: "ped-a", itemId: "item-1", qtd: 3 };
+  const m = Pedidos.situacoes([PEDIDO, outro], [reservado], []);
+  igual([m.get("ped-a").itens[0].prontas, m.get("ped-b").itens[0].prontas], [3, 0]);
+  const comNome = { ...PEDIDO, itens: [{ ...PEDIDO.itens[0], detalhe: "nome Bia" }] };
+  igual(Pedidos.situacoes([comNome], [LOTE], []).get("ped-a").itens[0].prontas, 0);
+});
+teste("pedido: pagamento parcial, desfeito e a mais", () => {
+  const de = (pags) => { const e = Pedidos.situacoes([PEDIDO], [], pags).get("ped-a"); return [e.recebido, e.receber, e.aMais]; };
+  igual(de([pagou(25)]), [25, 35, 0]); igual(de([pagou(25, { desfeitoEm: "x" })]), [0, 60, 0]); igual(de([pagou(70)]), [70, 0, 10]);
+});
+teste("pedido: o pagamento quita a primeira entrega antes", () => {
+  const v = (id, data) => ({ id, data, tipo: "venda", pedidoId: "ped-a", origemId: "reg-lote", qtd: 1, precoUnit: 20, custoUnit: 8 });
+  const r = Pedidos.comPagamentos([v("e2", "2026-12-12"), v("e1", "2026-12-10"), VENDA], [pagou(25)]);
+  igual(r.map((x) => [x.statusPagamento, x.valorRecebido]), [["parcial", 5], ["pago", 20], ["pago", undefined]]);
+  const ind = Resultados.indicadores(r, [], [ROLO], "2026-12-01", "2026-12-31");
+  igual([ind.vendas, ind.faturamento, ind.recebido, ind.aReceber], [1, 40, 25, 15]);
+});
+teste("pedido: desconto é repartido e as vendas somam o combinado", () => {
+  const p = { ...PEDIDO, valorCombinado: 50 };
+  const e = Pedidos.situacoes([p], [LOTE], []).get("ped-a");
+  perto(entrega(e, 3).reduce((s, v) => s + v.precoUnit * v.qtd, 0), 50); igual(e.total, 50);
+  igual(Pedidos.vendasParaAcertar({ ...p, valorCombinado: "" }, entrega(e, 3)).map((x) => x.precoUnit), [20]);
+  igual(Pedidos.total({ ...p, valorCombinado: 0 }), 0);
+});
+teste("venda avulsa parcial: só o que entrou conta como recebido", () => {
+  const parcial = { ...VENDA, statusPagamento: "parcial", valorRecebido: 15 };
+  const ind = Resultados.indicadores([parcial], [], [ROLO], "", "");
+  igual([ind.faturamento, ind.recebido, ind.aReceber], [40, 15, 25]);
+});
+teste("lote vendido em partes: o que resta é a diferença, e o filamento conta uma vez", () => {
+  const venda = { id: "v9", ...Impressoes.vendaDoLote(LOTE, { data: "2026-12-10", qtd: 2, precoUnit: 20, statusPagamento: "pago" }, [ROLO]) };
+  const ind = Resultados.indicadores([LOTE, venda], [], [ROLO], "", "");
+  igual([ind.guardado.pecas, ind.guardado.custoTotal, ind.faturamento, ind.custoPecas], [3, 24, 40, 16]);
+  perto(Filamentos.estadoDoRolo(ROLO, [LOTE, venda], {}).usado, 250);
+});
+teste("fila: prazo primeiro, depois junta a mesma cor; mover à mão vale", () => {
+  const rolos = [{ id: "pr", material: "PLA", cor: "Preto" }, { id: "br", material: "PLA", cor: "Branco" }];
+  const produtos = [["a", "pr"], ["b", "br"], ["c", "pr"]].map(([id, roloId]) => ({ id, nome: id, tempoMin: 60, filamentos: [{ roloId, pesoUnitG: 100 }] }));
+  const ped = (id, prazo, fila) => ({ id, prazo, criadoEm: id, situacao: "aprovado", fila, itens: [{ id: `i${id}`, produtoId: id, nome: id, qtd: 2, precoUnit: 1 }] });
+  const faz = (peds) => Pedidos.fila(Pedidos.situacoes(peds, [], []), { produtos, registros: [], rolos });
+  const linhas = faz([ped("a", "2026-12-20"), ped("b", "2026-12-20"), ped("c", "2026-12-20")]);
+  igual(linhas.map((l) => l.pedido.id), ["a", "c", "b"]); igual([linhas[0].minutos, linhas[0].filamentos[0].gramas], [120, 200]);
+  igual(faz([ped("a", ""), ped("b", "2026-12-25")]).map((l) => l.pedido.id), ["b", "a"]);
+  const m = Pedidos.moverNaFila(linhas, 2, 0);
+  igual(faz([ped("a", "2026-12-20", m.a), ped("b", "2026-12-20", m.b), ped("c", "2026-12-20", m.c)]).map((l) => l.pedido.id), ["b", "a", "c"]);
+  igual(Pedidos.moverNaFila(linhas, 0, -1), {});
+  const f = Pedidos.filamentoDaFila(linhas, rolos, (r) => (r.id === "pr" ? 300 : 900));
+  igual(f.tipos.map((t) => [t.nome, t.precisa, t.tem, t.falta]), [["PLA Preto", 400, 300, 100], ["PLA Branco", 200, 900, 0]]);
+});
+teste("cliente: mesmo nome com ou sem acento é um só, nos dois aparelhos", () => {
+  igual(Pedidos.acharCliente("  JOAO ", [{ id: "c1", nome: "João" }]).id, "c1");
+  igual([Pedidos.codigoDoCliente("João da Silva", []), Pedidos.codigoDoCliente("joao da silva", [])], ["cli-joao-da-silva", "cli-joao-da-silva"]);
+  igual(Pedidos.ehDoCliente({ cliente: "joão" }, { id: "c1", nome: "Joao" }), true);
+});
+teste("hoje: entrega aparece quando atrasa, chega perto ou fica pronta", () => {
+  const de = (prazo, regs = []) => Pedidos.paraEntregar(Pedidos.situacoes([{ ...PEDIDO, prazo }], regs, []), "2026-12-28").length;
+  igual([de("2026-12-20"), de("2026-12-31"), de("2027-01-01"), de(""), de("", [LOTE])], [1, 1, 0, 0, 1]);
+  igual(Pedidos.diasAte("2027-01-01", "2026-12-28"), 4);
+});
+teste("orçamento: o texto tem preço, prazo e pagamento, e não tem custo", () => {
+  const t = Pedidos.textoDoOrcamento({ ...PEDIDO, formaPagamento: "Pix", itens: [{ ...PEDIDO.itens[0], custoUnit: 8.77 }] }).replace(/\u00a0/g, " ");
+  igual(["Orçamento para Ana", "3x Vaso: R$ 60,00 (R$ 20,00 cada)", "Total: R$ 60,00", "20/12/26", "Pagamento: Pix"].every((x) => t.includes(x)), true, t);
+  igual(t.includes("8,77"), false);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);
