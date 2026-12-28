@@ -71,6 +71,16 @@ const Impressoes = (() => {
              filamentos: fils };
   }
 
+  /**
+   * Minutos de impressora do registro. O tempo por peça fica guardado no dia.
+   * Registro antigo não tem: usa o do produto, se ele já veio de uma peça
+   * fatiada. Zero quer dizer que ninguém sabe, e não que foi de graça.
+   */
+  function minutosDoRegistro(reg, produto) {
+    const doProduto = reg.tipo === "falha" ? 0 : produto && produto.tempoMin;
+    return Contas.num(reg.tempoMin === undefined ? doProduto : reg.tempoMin) * Contas.quantidade(reg);
+  }
+
   /** Custo médio de um produto, pela média dos registros já feitos. */
   function custoMedioDoProduto(produtoId, registros, rolos) {
     const mapa = Filamentos.mapaDeRolos(rolos);
@@ -132,16 +142,18 @@ const Impressoes = (() => {
     const filamentos = congelarCusto(o.linhas.filter((l) => l.roloId && Contas.num(l.gramas) > 0)
       .map((l) => ({ roloId: l.roloId, pesoUnitG: Contas.num(l.gramas) / divide })), rolos);
     const venda = o.destino === "venda";
+    const tempoMin = Contas.num(o.produto.tempoMin) * (falhou ? pecas * o.parte : 1);
     return {
       data: o.data, tipo: o.destino, cliente: venda ? o.cliente || "" : "",
       produtoId: o.produto.id, produtoNome: o.produto.nome, filamentos, qtd: divide,
       custoUnit: Math.round(Contas.num(o.custoUnit) * (falhou ? pecas * o.parte : 1) * 100) / 100,
       precoUnit: venda ? Math.max(0, Contas.num(o.precoUnit)) : 0,
       statusPagamento: venda ? (o.pago ? "pago" : "pendente") : o.destino === "guardado" ? "pendente" : "pago",
+      ...(tempoMin > 0 ? { tempoMin: Math.round(tempoMin * 100) / 100 } : {}),
       ...(falhou ? { pecas, parte: o.parte, motivo: o.motivo || "" } : {}),
     };
   }
 
-  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, custoMedioDoProduto,
+  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, minutosDoRegistro, custoMedioDoProduto,
            custoDoProduto, congelarCusto, receita, montar };
 })();

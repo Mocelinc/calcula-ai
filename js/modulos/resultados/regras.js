@@ -165,26 +165,43 @@ const Resultados = (() => {
       .sort((a, b) => b.valor - a.valor);
   }
 
-  /** Produtos que mais deram lucro no período. */
+  /**
+   * Cada produto vendido no período, do que mais lucrou para o que menos.
+   * O lucro por hora usa só as vendas com tempo guardado, e "comTempo" diz
+   * quantas foram. Sem nenhuma, ele é null: não dá para saber.
+   */
   function ranking(registros, produtos, rolos, de, ate) {
     const mapa = Filamentos.mapaDeRolos(rolos);
-    const nomes = new Map((produtos || []).map((p) => [p.id, p.nome]));
+    const cadastro = new Map((produtos || []).map((p) => [p.id, p]));
     const linhas = new Map();
     (registros || [])
       .filter((r) => r.tipo === "venda" && Impressoes.vale(r) && Contas.dentroDoPeriodo(r.data, de, ate))
       .forEach((reg) => {
         const t = Impressoes.totaisDoRegistro(reg, mapa);
         const chave = reg.produtoId || reg.produtoNome || "—";
-        const atual = linhas.get(chave) || { nome: nomes.get(reg.produtoId) || reg.produtoNome || "—", qtd: 0, valor: 0, lucro: 0 };
+        const produto = cadastro.get(reg.produtoId);
+        const minutos = Impressoes.minutosDoRegistro(reg, produto);
+        const atual = linhas.get(chave) || { nome: (produto && produto.nome) || reg.produtoNome || "—",
+          qtd: 0, valor: 0, lucro: 0, vendas: 0, comTempo: 0, minutos: 0, lucroComTempo: 0 };
+        atual.vendas++;
+        if (minutos > 0) { atual.comTempo++; atual.minutos += minutos; atual.lucroComTempo += t.lucro; }
         atual.qtd += t.qtd;
         atual.valor += t.valorTotal;
         atual.lucro += t.lucro;
         linhas.set(chave, atual);
       });
     return [...linhas.values()]
-      .map((l) => ({ ...l, margem: Contas.margem(l.valor, l.lucro) }))
+      .map((l) => ({ ...l, margem: Contas.margem(l.valor, l.lucro), lucroUnit: l.lucro / l.qtd, lucroHora: porHora([l]).lucroHora }))
       .sort((a, b) => b.lucro - a.lucro);
   }
 
-  return { totalDaDespesa, recebidoDe, jaNoCusto, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking };
+  /** Junta as linhas do ranking: quanto rende uma hora de impressora ligada. */
+  function porHora(linhas) {
+    const soma = (campo) => linhas.reduce((s, l) => s + l[campo], 0);
+    const minutos = soma("minutos");
+    return { vendas: soma("vendas"), comTempo: soma("comTempo"), minutos,
+             lucroHora: minutos > 0 ? soma("lucroComTempo") / (minutos / 60) : null };
+  }
+
+  return { totalDaDespesa, recebidoDe, jaNoCusto, indicadores, comparativo, resumoMensal, despesasPorCategoria, ranking, porHora };
 })();

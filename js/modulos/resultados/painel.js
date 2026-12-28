@@ -39,15 +39,18 @@ UI.Painel = (() => {
     const c = Resultados.comparativo(registros, despesas, rolos, de(), ate(), impressoras);
     const ind = c.atual;
 
+    const linhas = Resultados.ranking(registros, UI.Produtos.lista(), rolos, de(), ate());
+
     destaques(ind, c);
-    lucro(ind);
+    lucro(ind, Resultados.porHora(linhas));
     caixa(ind);
     atencao(registros, rolos);
     comparativo(c);
     conferencia(ind);
     pessoal(ind);
     categorias(despesas);
-    ranking(registros, rolos);
+    ranking(linhas);
+    produtos(linhas);
     estoque(rolos);
     mensal(Resultados.resumoMensal(registros, despesas, rolos, de(), ate(), impressoras));
   }
@@ -227,7 +230,7 @@ UI.Painel = (() => {
   }
 
   /** O que as vendas renderam. O filamento entra pelo uso, no custo da peça. */
-  function lucro(ind) {
+  function lucro(ind, hora) {
     contas("painelConta", [
       ["Faturamento", ind.faturamento],
       ["Custo das peças vendidas", -ind.custoPecas || 0],
@@ -239,6 +242,7 @@ UI.Painel = (() => {
       ["Margem média das vendas", Formato.pct(ind.margemMedia)],
       ["Peças vendidas", `${ind.pecasVendidas} em ${Formato.plural(ind.vendas, "venda")}`],
       ["Ticket médio por venda", moeda(ind.ticketMedio)],
+      ["Lucro das vendas por hora de impressora", textoPorHora(hora)],
       ["Filamento consumido", Formato.quilos(ind.pesoTotal)],
       ...(ind.pessoal.pecas ? [["Uso pessoal, fora do lucro", moeda(ind.pessoal.custoTotal)]] : []),
     ]);
@@ -280,10 +284,28 @@ UI.Painel = (() => {
     barras("painelCategorias", itens, "Nenhuma despesa lançada no período.");
   }
 
-  function ranking(registros, rolos) {
-    const itens = Resultados.ranking(registros, UI.Produtos.lista(), rolos, de(), ate())
+  function ranking(linhas) {
+    const itens = linhas
       .map((p) => ({ rotulo: p.nome, valor: p.lucro, classe: p.lucro < 0 ? "negativo" : "", sub: `${Formato.plural(p.qtd, "vendida")} · ${moeda(p.valor)} em vendas` }));
     barras("painelRanking", itens, "Nenhuma venda registrada no período.");
+  }
+
+  /** "R$ 5,20", com quantas vendas entraram quando faltou o tempo de alguma. */
+  function textoPorHora(h) {
+    if (h.lucroHora === null) return "sem dados";
+    return `${moeda(h.lucroHora)}${h.comTempo < h.vendas ? ` <small class="sub">${h.comTempo} de ${Formato.plural(h.vendas, "venda")}</small>` : ""}`;
+  }
+
+  function produtos(linhas) {
+    $("painelProdutos").innerHTML = linhas.map((l) => `
+      <tr>
+        <td>${escapeHtml(l.nome)}</td>
+        <td class="num">${l.qtd}</td>
+        <td class="num ${cor(l.lucroUnit)}">${moeda(l.lucroUnit)}</td>
+        <td class="num ${l.lucroHora === null ? "" : cor(l.lucroHora)}">${textoPorHora(l)}</td>
+        <td class="num">${Formato.pct(l.margem)}</td>
+        <td class="num ${cor(l.lucro)}"><strong>${moeda(l.lucro)}</strong></td>
+      </tr>`).join("") || '<tr><td colspan="6" class="nota">Nenhuma venda registrada no período.</td></tr>';
   }
 
   function estoque(rolos) {

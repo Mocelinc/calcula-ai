@@ -260,6 +260,8 @@ UI.Vendas = (() => {
     const dados = lerFormulario();
     const prod = UI.Produtos.produto(dados.produtoId);
     dados.produtoNome = prod ? prod.nome : (editando && editando.produtoId === dados.produtoId && editando.produtoNome) || "";
+    // O tempo de impressão é o do produto no dia. Corrigir o registro não o muda.
+    if (!editando || editando.produtoId !== dados.produtoId) dados.tempoMin = (prod && prod.tempoMin) || undefined;
 
     Storage.salvarItem("registros", editando ? editando.id : Storage.uid("reg"), dados, editando);
 

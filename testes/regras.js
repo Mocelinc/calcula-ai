@@ -374,6 +374,37 @@ teste("lucro e caixa: os meses somados dão o período", () => {
   perto(total.lucroPeriodo, 41); perto(total.caixa, -27);
 });
 
+// ------------------------------------------------------- Lucro por hora
+
+const PRODUTO = { id: "p1", nome: "Vaso", tempoMin: 90 };
+const DO_VASO = { ...VENDA, produtoId: "p1", tempoMin: 60 };
+const porProduto = (regs, produtos = [PRODUTO]) => Resultados.ranking(regs, produtos, [ROLO], ...NO_MES);
+
+teste("por hora: lucro por unidade e por hora do produto", () => {
+  // 2 peças de 60 min, lucro 24 no total: 12 por peça, 12 por hora.
+  const [l] = porProduto([DO_VASO]);
+  igual([l.nome, l.qtd, l.lucro, l.lucroUnit, l.minutos, l.lucroHora], ["Vaso", 2, 24, 12, 120, 12]);
+});
+teste("por hora: registro antigo usa o tempo do produto, e o guardado vale mais", () => {
+  const { tempoMin, ...antigo } = DO_VASO;
+  perto(porProduto([antigo])[0].lucroHora, 8);
+  perto(porProduto([DO_VASO])[0].lucroHora, 12);
+});
+teste("por hora: venda sem tempo fica fora da conta, e aparece quantas entraram", () => {
+  const semTempo = { ...VENDA, id: "v2", produtoId: "p2", produtoNome: "Placa", precoUnit: 100 };
+  const linhas = porProduto([DO_VASO, semTempo]);
+  igual(linhas.map((l) => [l.nome, l.lucroHora]), [["Placa", null], ["Vaso", 12]]);
+  igual(Resultados.porHora(linhas), { vendas: 2, comTempo: 1, minutos: 120, lucroHora: 12 });
+  igual(Resultados.porHora([]), { vendas: 0, comTempo: 0, minutos: 0, lucroHora: null });
+});
+teste("por hora: o Imprimi guarda o tempo por peça, e a falha guarda o que rodou", () => {
+  const o = { produto: PRODUTO, data: "2026-10-10", pecas: 4, linhas: [{ roloId: "r1", gramas: 40 }], custoUnit: 1, precoUnit: 5 };
+  const boa = Impressoes.montar({ ...o, destino: "venda" }, [ROLO]);
+  igual([boa.tempoMin, Impressoes.minutosDoRegistro(boa)], [90, 360]);
+  igual(Impressoes.minutosDoRegistro(Impressoes.montar({ ...o, destino: "falha", parte: 0.5 }, [ROLO])), 180);
+  igual("tempoMin" in Impressoes.montar({ ...o, destino: "venda", produto: { id: "p", nome: "x" } }, [ROLO]), false);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);
