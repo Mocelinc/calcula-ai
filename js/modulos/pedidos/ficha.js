@@ -183,10 +183,13 @@ UI.Pedido = (() => {
     }).join("");
 
     const cancelado = e.situacao === "cancelado", orcamento = e.situacao === "orcamento";
+    const entregues = Storage.getRegistros().filter((r) => r.pedidoId === p.id && r.tipo === "venda" && Impressoes.vale(r));
+    const lucro = entregues.reduce((s, r) => s + Impressoes.totaisDoRegistro(r, UI.Rolos.lista()).lucro, 0);
     $("fichaPedidoConta").innerHTML = [
       ["Total", moeda(e.total)],
       ["Recebido", moeda(e.recebido)],
       ...(cancelado || orcamento ? [] : [e.aMais ? ["Recebeu a mais", moeda(e.aMais), "ruim"] : ["Falta receber", moeda(e.receber), e.receber ? "" : "boa"]]),
+      ...(entregues.length ? [["Lucro do que foi entregue", moeda(lucro), lucro < 0 ? "ruim" : "boa"]] : []),
     ].map(([r, v, cor = ""]) => `<li><span>${r}</span><span class="num ${cor}">${v}</span></li>`).join("");
 
     const pagos = Storage.getPagamentos().filter((x) => x.pedidoId === p.id).sort((a, b) => (a.data < b.data ? -1 : 1));

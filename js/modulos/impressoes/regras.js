@@ -111,10 +111,21 @@ const Impressoes = (() => {
       cliente: o.cliente || "", ...(o.clienteId ? { clienteId: o.clienteId } : {}),
       produtoId: lote.produtoId || "", produtoNome: lote.produtoNome || "", filamentos: [],
       pesoUnitG: t.pesoUnitG, custoMaterialUnit: t.custoMaterialUnit, custoUnit: t.custoUnit,
+      ...(lote.tempoMin ? { tempoMin: lote.tempoMin } : {}),   // para o lucro por hora
       qtd: Math.max(1, Math.round(Contas.num(o.qtd))), precoUnit: Math.max(0, Contas.num(o.precoUnit)),
       statusPagamento: o.statusPagamento || "pendente",
       ...(o.statusPagamento === "parcial" ? { valorRecebido: Math.max(0, Contas.num(o.valorRecebido)) } : {}),
     };
+  }
+
+  /**
+   * Minutos de impressora do registro. O tempo por peça fica guardado no dia.
+   * Registro antigo não tem: usa o do produto, se ele já veio de uma peça
+   * fatiada. Zero quer dizer que ninguém sabe, e não que foi de graça.
+   */
+  function minutosDoRegistro(reg, produto) {
+    const doProduto = reg.tipo === "falha" ? 0 : produto && produto.tempoMin;
+    return Contas.num(reg.tempoMin === undefined ? doProduto : reg.tempoMin) * Contas.quantidade(reg);
   }
 
   /** Custo médio de um produto, pela média das impressões já feitas. */
@@ -180,6 +191,7 @@ const Impressoes = (() => {
     const filamentos = congelarCusto(o.linhas.filter((l) => l.roloId && Contas.num(l.gramas) > 0)
       .map((l) => ({ roloId: l.roloId, pesoUnitG: Contas.num(l.gramas) / divide })), rolos);
     const venda = o.destino === "venda";
+    const tempoMin = Contas.num(o.produto.tempoMin) * (falhou ? pecas * o.parte : 1);
     return {
       data: o.data, tipo: o.destino, cliente: venda ? o.cliente || "" : "",
       ...(venda && o.clienteId ? { clienteId: o.clienteId } : {}),
@@ -189,10 +201,11 @@ const Impressoes = (() => {
       custoUnit: Math.round(Contas.num(o.custoUnit) * (falhou ? pecas * o.parte : 1) * 100) / 100,
       precoUnit: venda ? Math.max(0, Contas.num(o.precoUnit)) : 0,
       statusPagamento: venda ? (o.pago ? "pago" : "pendente") : o.destino === "guardado" ? "pendente" : "pago",
+      ...(tempoMin > 0 ? { tempoMin: Math.round(tempoMin * 100) / 100 } : {}),
       ...(falhou ? { pecas, parte: o.parte, motivo: o.motivo || "" } : {}),
     };
   }
 
-  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, recebidoDe,
+  return { filamentosDe, vale, gramasDoRolo, gramasLancadas, totaisDoRegistro, recebidoDe, minutosDoRegistro,
            saidasDosLotes, restaNoLote, vendaDoLote, custoMedioDoProduto, custoDoProduto, congelarCusto, receita, montar };
 })();

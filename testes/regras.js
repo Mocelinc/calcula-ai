@@ -442,6 +442,146 @@ teste("orçamento: o texto tem preço, prazo e pagamento, e não tem custo", () 
   igual(t.includes("8,77"), false);
 });
 
+// ------------------------------------------------------- Lucro e caixa
+
+const NO_MES = ["2026-10-01", "2026-10-31"];
+const MAQUINA = { nome: "Impressora", valorCompra: 2600, vidaUtilHoras: 8000 };
+const gasto = (categoria, valorUnit, data = "2026-10-05") => ({ data, categoria, valorUnit, qtd: 1 });
+
+teste("lucro e caixa: o filamento conta uma vez em cada conta", () => {
+  // Vendeu 40 com custo 16. Comprou um rolo de 100: some do caixa, não do lucro.
+  const ind = Resultados.indicadores([VENDA], [gasto("Filamento", 100)], [ROLO], ...NO_MES);
+  perto(ind.lucroPeriodo, 24); perto(ind.caixa, -60); perto(ind.compras.filamento, 100);
+});
+teste("lucro e caixa: ferramenta desconta dos dois", () => {
+  const ind = Resultados.indicadores([VENDA], [gasto("Ferramentas", 10)], [ROLO], ...NO_MES);
+  perto(ind.lucroPeriodo, 14); perto(ind.caixa, 30);
+});
+teste("lucro e caixa: impressora cadastrada só sai do caixa", () => {
+  const ind = (maquinas) => Resultados.indicadores([], [gasto("Equipamentos", 2600), gasto("Equipamentos", 35)], [], ...NO_MES, maquinas);
+  igual([ind([MAQUINA]).lucroPeriodo, ind([MAQUINA]).caixa], [-35, -2635]);
+  igual(ind([]).lucroPeriodo, -2635, "sem cadastro"); igual(ind([{ ...MAQUINA, vidaUtilHoras: 0 }]).lucroPeriodo, -2635, "sem desgaste no custo");
+});
+teste("lucro e caixa: falha tira do lucro, uso pessoal não", () => {
+  const extra = (tipo) => ({ ...VENDA, id: tipo, tipo, qtd: 1, precoUnit: 0 });
+  perto(Resultados.indicadores([VENDA, extra("falha")], [], [ROLO], ...NO_MES).lucroPeriodo, 16);
+  perto(Resultados.indicadores([VENDA, extra("pessoal")], [], [ROLO], ...NO_MES).lucroPeriodo, 24);
+});
+teste("lucro e caixa: venda por receber dá lucro, mas não dá caixa", () => {
+  const ind = Resultados.indicadores([{ ...VENDA, statusPagamento: "pendente" }], [], [ROLO], ...NO_MES);
+  igual([ind.lucroPeriodo, ind.caixa, ind.recebido, ind.aReceber], [24, 0, 0, 40]);
+});
+teste("lucro e caixa: os meses somados dão o período", () => {
+  const regs = [VENDA, { ...VENDA, id: "v2", data: "2026-09-30" }, { ...VENDA, id: "v3", data: "2026-08-01" }];
+  const gastos = [gasto("Filamento", 100), gasto("Ferramentas", 7, "2026-09-02"), gasto("Ferramentas", 9, "2026-11-01")];
+  const meses = Resultados.resumoMensal(regs, gastos, [ROLO], "2026-08-15", "2026-10-31");
+  const total = Resultados.indicadores(regs, gastos, [ROLO], "2026-08-15", "2026-10-31");
+  igual(meses.map((m) => [m.mes, m.lucroPeriodo, m.caixa]), [["2026-09", 17, 33], ["2026-10", 24, -60]]);
+  perto(total.lucroPeriodo, 41); perto(total.caixa, -27);
+});
+
+// ------------------------------------------------------- Lucro por hora
+
+const PRODUTO = { id: "p1", nome: "Vaso", tempoMin: 90 };
+const DO_VASO = { ...VENDA, produtoId: "p1", tempoMin: 60 };
+const porProduto = (regs, produtos = [PRODUTO]) => Resultados.ranking(regs, produtos, [ROLO], ...NO_MES);
+
+teste("por hora: lucro por unidade e por hora do produto", () => {
+  // 2 peças de 60 min, lucro 24 no total: 12 por peça, 12 por hora.
+  const [l] = porProduto([DO_VASO]);
+  igual([l.nome, l.qtd, l.lucro, l.lucroUnit, l.minutos, l.lucroHora], ["Vaso", 2, 24, 12, 120, 12]);
+});
+teste("por hora: registro antigo usa o tempo do produto, e o guardado vale mais", () => {
+  const { tempoMin, ...antigo } = DO_VASO;
+  perto(porProduto([antigo])[0].lucroHora, 8);
+  perto(porProduto([DO_VASO])[0].lucroHora, 12);
+});
+teste("por hora: venda sem tempo fica fora da conta, e aparece quantas entraram", () => {
+  const semTempo = { ...VENDA, id: "v2", produtoId: "p2", produtoNome: "Placa", precoUnit: 100 };
+  const linhas = porProduto([DO_VASO, semTempo]);
+  igual(linhas.map((l) => [l.nome, l.lucroHora]), [["Placa", null], ["Vaso", 12]]);
+  igual(Resultados.porHora(linhas), { vendas: 2, comTempo: 1, minutos: 120, lucroHora: 12 });
+  igual(Resultados.porHora([]), { vendas: 0, comTempo: 0, minutos: 0, lucroHora: null });
+});
+teste("por hora: o Imprimi guarda o tempo por peça, e a falha guarda o que rodou", () => {
+  const o = { produto: PRODUTO, data: "2026-10-10", pecas: 4, linhas: [{ roloId: "r1", gramas: 40 }], custoUnit: 1, precoUnit: 5 };
+  const boa = Impressoes.montar({ ...o, destino: "venda" }, [ROLO]);
+  igual([boa.tempoMin, Impressoes.minutosDoRegistro(boa)], [90, 360]);
+  igual(Impressoes.minutosDoRegistro(Impressoes.montar({ ...o, destino: "falha", parte: 0.5 }, [ROLO])), 180);
+  igual("tempoMin" in Impressoes.montar({ ...o, destino: "venda", produto: { id: "p", nome: "x" } }, [ROLO]), false);
+});
+
+// ------------------------------------------------------- Falhas e compras
+
+teste("falhas: taxa por produto e por filamento", () => {
+  const rolos = [{ ...ROLO, nome: "P01 Preto", cor: "Preto" }, { ...ROLO, id: "r2", nome: "P02 Verde", cor: "Verde" }];
+  const reg = (tipo, produtoId, ids) => ({ data: "2026-10-10", tipo, produtoId, produtoNome: produtoId, qtd: 1, custoUnit: 2, filamentos: ids.map((roloId) => ({ roloId, pesoUnitG: 10 })) });
+  const f = Resultados.taxaDeFalha([reg("venda", "a", ["r1"]), reg("pessoal", "a", ["r1", "r2"]), reg("falha", "a", ["r1", "r1"]), reg("guardado", "b", ["r2"]),
+    { ...reg("falha", "b", ["r2"]), desfeitoEm: "2026-10-11" }], [], rolos, ...NO_MES);
+  igual([f.total.impressoes, f.total.falhas, f.total.pct, f.total.pesoG, f.total.custoTotal], [4, 1, 25, 20, 2]);
+  igual(f.produtos.map((l) => [l.nome, l.falhas, l.impressoes]), [["a", 1, 3]]);
+  igual(f.filamentos.map((l) => [l.nome, l.falhas, l.impressoes]), [["Preto", 1, 3]]);
+  igual(Resultados.taxaDeFalha([], [], [], ...NO_MES).total.pct, 0);
+});
+const comprar = (rolos, regs = [], config = { limiteEstoqueBaixoPct: 20, alertaTerminoDias: 15 }) =>
+  Filamentos.paraComprar(rolos, regs, (r) => Filamentos.estadoDoRolo(r, regs, config, []), config, "2026-10-31");
+const usou = (roloId, gramas, data = "2026-10-10") => ({ data, tipo: "pessoal", qtd: 1, filamentos: [{ roloId, pesoUnitG: gramas }] });
+teste("comprar: outro rolo da mesma cor evita a compra, de qualquer marca", () => {
+  const a = { ...ROLO, nome: "P01 Marca Preto", material: "PLA", cor: "Preto", marca: "A", dataCompra: "2020-01-01" };
+  const b = { ...a, id: "r2", nome: "P02 Outro Preto", marca: "B" };
+  const quase = [usou("r1", 900)];
+  igual(comprar([a, b], quase), []);
+  const [i] = comprar([a, { ...b, cor: "Verde" }], quase);
+  igual([i.nome, i.restante, i.preco], ["Marca Preto", 100, 100]);
+});
+teste("comprar: filamento que acabou some da lista se você parou de usar", () => {
+  const velho = { ...ROLO, nome: "P01 Rosa", material: "PLA", cor: "Rosa", ativo: false };
+  igual(comprar([velho], [usou("r1", 990, "2026-10-01")]).map((i) => [i.nome, i.restante]), [["Rosa", 0]]);
+  igual(comprar([velho], [usou("r1", 990, "2026-05-01")]), []);
+  igual(comprar([]), []);
+});
+
+// ----------------------------------------------------------------- CSV
+
+const linhasDoCsv = (t) => t.replace("\uFEFF", "").trim().split("\r\n");
+
+teste("csv: vendas com vírgula, data brasileira e os números do painel", () => {
+  const t = Csv.impressoes([{ ...DO_VASO, cliente: "Ana" }, { ...VENDA, tipo: "pessoal", data: "2026-10-02", produtoNome: "Teste" }], [PRODUTO], [{ ...ROLO, nome: "P01 Preto" }], ...NO_MES);
+  igual(t[0], "\uFEFF");
+  igual(linhasDoCsv(t).slice(1), ["02/10/2026;Uso pessoal;;Teste;2;P01 Preto;100;;16;;;;", "10/10/2026;Venda;Ana;Vaso;2;P01 Preto;100;2;16;40;24;40;Pago"]);
+});
+teste("csv: texto com ponto e vírgula, aspas ou cara de fórmula não quebra", () => {
+  const t = Csv.despesas([{ ...gasto("Ferramentas", 12.5), descricao: 'Bico 0,4; "duro"', fornecedor: "=1+1" }], [], "", "");
+  igual(linhasDoCsv(t)[1], `05/10/2026;"Bico 0,4; ""duro""";Ferramentas;'=1+1;1;12,5;12,5;Sim`);
+});
+teste("csv: sem tempo guardado, o lucro por hora sai vazio e não zero", () => {
+  igual(linhasDoCsv(Csv.produtos(porProduto([VENDA])))[1].split(";").slice(6), ["", "1", "0", ""]);
+  igual(linhasDoCsv(Csv.meses(Resultados.resumoMensal([VENDA], [gasto("Filamento", 100)], [ROLO])))[1], "10/2026;40;16;0;0;24;40;100;-60;100");
+  igual(linhasDoCsv(Csv.meses([])).length, 1);
+});
+
+// ------------------------------------------------ Pedidos nos resultados
+
+teste("caixa: o sinal entra no dia em que foi pago, antes da entrega", () => {
+  const sinal = [pagou(25), pagou(35, { data: "2027-01-05" }), pagou(9, { desfeitoEm: "x" })];
+  const entregue = entrega(Pedidos.situacoes([PEDIDO], [LOTE], []).get("ped-a"), 3).map((v) => ({ ...v, data: "2027-01-05" }));
+  const regs = Pedidos.comPagamentos([LOTE, ...entregue], sinal);
+  const meses = Resultados.resumoMensal(regs, [], [ROLO], "2026-12-01", "2027-01-31", [], sinal);
+  igual(meses.map((m) => [m.mes, m.faturamento, m.entrou, m.caixa]), [["2026-12", 0, 25, 25], ["2027-01", 60, 35, 35]]);
+  igual([Resultados.indicadores([VENDA], [], [ROLO], "", "", [], sinal).entrou], [100]);
+});
+teste("falhas e lucro por hora: vender peça pronta não é outra impressão, e leva o tempo do lote", () => {
+  const lote = { ...LOTE, tempoMin: 60 };
+  const venda = { id: "x", ...Impressoes.vendaDoLote(lote, { data: "2026-12-10", qtd: 2, precoUnit: 20 }, [ROLO]) };
+  igual(Resultados.taxaDeFalha([lote, venda], [], [ROLO], "", "").total.impressoes, 1);
+  perto(Resultados.ranking([lote, venda], [], [ROLO], "", "")[0].lucroHora, 12);
+});
+teste("o que comprar: olha o que os pedidos vão gastar", () => {
+  const rolo = { id: "r", material: "PLA", cor: "Preto", pesoInicialG: 1000, custoTotal: 90 };
+  const compra = (precisa) => Filamentos.paraComprar([rolo], [], () => ({ restante: 500, consumoDiarioG: 0 }), {}, "2026-12-28", [{ chave: "pla|preto", precisa }]);
+  igual([compra(400).length, compra(600).map((x) => x.naFila)], [0, [600]]);
+});
+
 // -------------------------------------------------------------- Resultado
 
 const falhas = resultados.filter((r) => !r.ok);

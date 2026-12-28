@@ -35,6 +35,7 @@ const ARQUIVOS = [
   "./js/modulos/impressoes/regras.js",
   "./js/modulos/pedidos/regras.js",
   "./js/modulos/resultados/regras.js",
+  "./js/modulos/resultados/csv.js",
   "./js/modulos/calculos/regras.js",
   "./js/modulos/calculadora/entrada.js",
   "./js/modulos/calculadora/materiais.js",

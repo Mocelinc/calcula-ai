@@ -508,7 +508,7 @@
     <header class="view-header">
       <div>
         <h2>Painel</h2>
-        <p class="hint">Como o período fechou: o que entrou, o que saiu e o que sobrou.</p>
+        <p class="hint">Como o período fechou: o que as vendas renderam e o dinheiro que entrou e saiu.</p>
       </div>
     </header>
 
@@ -529,15 +529,40 @@
     <div class="painel-destaques" id="painelDestaques"></div>
 
     <div class="painel-principal">
-      <div class="card">
-        <h3>Resultado do período</h3>
+      <div class="card painel-lucro">
+        <h3>Lucro do período</h3>
         <ul class="linha-conta" id="painelConta"></ul>
+      </div>
+      <div class="card">
+        <h3>Caixa do período</h3>
+        <ul class="linha-conta" id="painelCaixa"></ul>
+        <p class="hint">O filamento e a impressora saem do caixa na compra. No lucro, eles entram aos poucos, no custo de cada peça.</p>
       </div>
       <div class="card card-atencao" id="cardAtencao">
         <h3>Precisa de atenção</h3>
         <ul class="lista-atencao" id="painelAtencao"></ul>
       </div>
     </div>
+
+    <details class="painel-detalhe">
+      <summary>Lucro por produto</summary>
+      <div class="tabela-wrap">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="num">Por unidade</th>
+              <th class="num">Por hora</th>
+              <th class="num">Total</th>
+              <th class="num">Vendidas</th>
+              <th class="num">Margem</th>
+            </tr>
+          </thead>
+          <tbody id="painelProdutos"></tbody>
+        </table>
+      </div>
+      <p class="hint">O lucro por hora conta só as vendas com tempo de impressão guardado. O tempo vem das peças fatiadas no computador.</p>
+    </details>
 
     <details class="painel-detalhe">
       <summary>Produtos e categorias</summary>
@@ -558,6 +583,30 @@
     </details>
 
     <details class="painel-detalhe">
+      <summary>O que comprar e falhas</summary>
+      <div class="painel-grade">
+        <div class="card">
+          <h3>O que comprar</h3>
+          <ul class="linha-conta" id="painelComprar"></ul>
+          <p class="hint">Junta os rolos de mesmo material e cor. O preço é o do último rolo.</p>
+        </div>
+        <div class="card" id="cardFalhasTotal" hidden>
+          <h3>Falhas do período</h3>
+          <ul class="linha-conta" id="painelFalhasTotal"></ul>
+        </div>
+        <div class="card">
+          <h3>Falha por produto</h3>
+          <ul class="linha-conta" id="painelFalhasProduto"></ul>
+          <p class="hint">Só conta a falha registrada pelo botão Imprimi, em Produtos.</p>
+        </div>
+        <div class="card">
+          <h3>Falha por filamento</h3>
+          <ul class="linha-conta" id="painelFalhasFilamento"></ul>
+        </div>
+      </div>
+    </details>
+
+    <details class="painel-detalhe">
       <summary>Comparativo, conferência e uso pessoal</summary>
       <div class="painel-grade">
         <div class="card">
@@ -573,7 +622,7 @@
         <div class="card">
           <h3>Uso pessoal e testes</h3>
           <ul class="linha-conta" id="painelPessoal"></ul>
-          <p class="hint">Não entra no faturamento nem no resultado. O rolo já foi lançado como despesa na compra.</p>
+          <p class="hint">Não entra no faturamento nem no lucro. A compra do rolo aparece no caixa.</p>
         </div>
       </div>
     </details>
@@ -585,15 +634,30 @@
           <thead>
             <tr>
               <th>Mês</th>
-              <th class="num">Receitas</th>
+              <th class="num">Vendido</th>
               <th class="num">Custo das peças</th>
-              <th class="num">Despesas</th>
-              <th class="num">Resultado</th>
+              <th class="num">Lucro</th>
+              <th class="num">Recebido</th>
+              <th class="num">Pago</th>
+              <th class="num">Caixa</th>
               <th class="num">Filamento</th>
             </tr>
           </thead>
           <tbody id="painelMensal"></tbody>
         </table>
+      </div>
+    </details>
+
+    <details class="painel-detalhe">
+      <summary>Exportar para planilha</summary>
+      <div class="card">
+        <p class="hint">Baixa os dados do período escolhido lá em cima, em CSV. Abre no Excel e no Google Planilhas.</p>
+        <div class="cabecalho-botoes painel-exportar" id="painelExportar">
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="impressoes">Vendas e impressões</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="produtos">Lucro por produto</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="despesas">Despesas</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-csv="meses">Resumo mensal</button>
+        </div>
       </div>
     </details>
   </section>
@@ -1462,6 +1526,7 @@
 <script src="js/modulos/impressoes/regras.js" defer></script>
 <script src="js/modulos/pedidos/regras.js" defer></script>
 <script src="js/modulos/resultados/regras.js" defer></script>
+<script src="js/modulos/resultados/csv.js" defer></script>
 <script src="js/modulos/calculos/regras.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
 <script src="js/modulos/calculadora/materiais.js" defer></script>

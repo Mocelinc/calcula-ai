@@ -284,7 +284,7 @@ const Pedidos = (() => {
    * O filamento dá para a fila inteira? Soma por material e cor, juntando
    * todos os rolos em uso, de qualquer marca.
    * @param {function} saldoDe rolo → gramas que restam nele
-   * @returns {{tipos: Array<{nome, precisa, tem, falta}>, semGramas: number}}
+   * @returns {{tipos: Array<{chave, nome, precisa, tem, falta}>, semGramas: number}}
    *   semGramas: itens que ninguém sabe quanto gastam, ou de qual rolo
    */
   function filamentoDaFila(linhas, rolos, saldoDe) {
@@ -297,7 +297,7 @@ const Pedidos = (() => {
         const r = mapa.get(f.roloId);
         if (!r) return;
         const chave = tipoDoRolo(r) === "|" ? r.id : tipoDoRolo(r);
-        const t = tipos.get(chave) || { nome: [r.material, r.cor].filter(Boolean).join(" ") || r.nome, precisa: 0, tem: 0 };
+        const t = tipos.get(chave) || { chave, nome: [r.material, r.cor].filter(Boolean).join(" ") || r.nome, precisa: 0, tem: 0 };
         t.precisa += f.gramas;
         tipos.set(chave, t);
       });

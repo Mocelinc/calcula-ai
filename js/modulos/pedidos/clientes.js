@@ -41,6 +41,7 @@ UI.Clientes = (() => {
     return {
       vendas, pedidos,
       comprou: vendas.reduce((s, r) => s + valor(r), 0),
+      lucro: vendas.reduce((s, r) => s + Impressoes.totaisDoRegistro(r, rolos).lucro, 0),
       deve: pedidos.filter((e) => e.pedido.situacao === "aprovado").reduce((s, e) => s + e.receber, 0) +
         avulsas.reduce((s, r) => s + valor(r) - Impressoes.recebidoDe(r, valor(r)), 0),
     };
@@ -82,7 +83,7 @@ UI.Clientes = (() => {
         return { data: v.data, nome: `${v.qtd}x ${p ? p.nome : v.produtoNome || "Venda"}`, sobre: "venda avulsa", valor: Impressoes.totaisDoRegistro(v, UI.Rolos.lista()).valorTotal };
       }),
     ].sort((a, b) => (a.data < b.data ? 1 : -1));
-    $("cliConta").textContent = `Comprou ${moeda(r.comprou)}${r.deve > 0.005 ? ` · falta pagar ${moeda(r.deve)}` : ""}`;
+    $("cliConta").textContent = `Comprou ${moeda(r.comprou)}${r.comprou ? ` · lucro ${moeda(r.lucro)}` : ""}${r.deve > 0.005 ? ` · falta pagar ${moeda(r.deve)}` : ""}`;
     $("cliHistorico").innerHTML = linhas.map((l) => `
       <li><span>${escapeHtml(l.nome)}<small>${Formato.diaMesAno(l.data)} · ${l.sobre}</small></span><span class="num">${moeda(l.valor)}</span></li>`).join("");
     $("cliHistorico").hidden = !linhas.length;
