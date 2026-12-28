@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/material-rows.js
+   Calcula.AI — calculadora/materiais.js
    Os filamentos usados na peça, dentro da calculadora. Multi-material:
    cada linha é um rolo com peso e preço/kg próprios. O preço vem do rolo
    escolhido (ui/rolos.js) mas pode ser editado só naquele orçamento.
@@ -46,7 +46,7 @@ UI.MaterialRows = (() => {
     const editado = Number.isFinite(atual) && Number.isFinite(base) && Math.abs(atual - base) > 0.0001;
     input.classList.toggle("is-overridden", editado);
     input.title = editado
-      ? "Preço só deste orçamento — o catálogo continua com " + Calculator.formatarMoeda(base) + "/kg"
+      ? "Preço só deste orçamento — o catálogo continua com " + Formato.moeda(base) + "/kg"
       : "Preço vindo do catálogo de filamentos";
   }
 

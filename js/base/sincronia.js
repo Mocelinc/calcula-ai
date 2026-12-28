@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — sincronia.js
+   Calcula.AI — base/sincronia.js
    Como juntar os dados de dois aparelhos sem perder nada. Módulo puro: não
    toca na tela, no localStorage nem na rede; recebe listas, devolve listas.
 

@@ -8,7 +8,7 @@ mesmos dados.
 Cada colecao e gravada inteira e tem um numero de VERSAO, que so o servidor
 aumenta. Quem grava diz de qual versao partiu. Se outra pessoa gravou no
 meio do caminho, a API responde 409 com o que esta valendo, e o aparelho
-junta as duas listas (js/sincronia.js) antes de tentar de novo. Assim o
+junta as duas listas (js/base/sincronia.js) antes de tentar de novo. Assim o
 relogio de cada aparelho nao interfere e ninguem apaga o que nao viu.
 
 As fotos dos produtos ficam numa tabela propria, uma linha por foto. Foto

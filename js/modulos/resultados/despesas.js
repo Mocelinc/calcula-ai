@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/despesas.js
+   Calcula.AI — resultados/despesas.js
    Tela Despesas: tudo que saiu do caixa, por categoria e fornecedor.
    É o outro lado da conta no painel: o lucro das vendas menos o que foi
    gasto no mesmo período dá o resultado de verdade.
@@ -9,7 +9,7 @@
 UI.Despesas = (() => {
   const $ = UI.$;
   const escapeHtml = UI.escapeHtml;
-  const moeda = (v) => Calculator.formatarMoeda(v);
+  const moeda = Formato.moeda;
 
   let despesas = [];
   let editando = null;
@@ -29,15 +29,13 @@ UI.Despesas = (() => {
 
   function lista() { return despesas; }
 
-  function total(d) { return (Number(d.valorUnit) || 0) * Math.max(1, Number(d.qtd) || 1); }
-
   // --------------------------------------------------------------- Desenho
 
   function filtradas() {
     const de = $("despesaDe").value, ate = $("despesaAte").value;
     const cat = $("despesaFiltroCat").value;
     return despesas
-      .filter((d) => Negocio.dentroDoPeriodo(d.data, de, ate))
+      .filter((d) => Contas.dentroDoPeriodo(d.data, de, ate))
       .filter((d) => !cat || d.categoria === cat)
       .sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
   }
@@ -52,15 +50,15 @@ UI.Despesas = (() => {
 
     corpo.innerHTML = linhas.map((d) => `
       <tr data-id="${d.id}">
-        <td>${formatarData(d.data)}</td>
+        <td>${Formato.diaMes(d.data)}</td>
         <td>
           <strong>${escapeHtml(d.descricao || "—")}</strong>
           ${d.fornecedor ? `<span class="sub">${escapeHtml(d.fornecedor)}</span>` : ""}
         </td>
         <td>${d.categoria ? `<span class="selo">${escapeHtml(d.categoria)}</span>` : "—"}</td>
-        <td class="num">${Math.max(1, Number(d.qtd) || 1)}</td>
+        <td class="num">${Contas.quantidade(d)}</td>
         <td class="num">${moeda(d.valorUnit)}</td>
-        <td class="num"><strong>${moeda(total(d))}</strong></td>
+        <td class="num"><strong>${moeda(Resultados.totalDaDespesa(d))}</strong></td>
         <td class="acoes">
           <button type="button" class="btn btn-icon btn-ghost desp-editar" title="Editar" aria-label="Editar despesa">${UI.icone("editar")}</button>
           <button type="button" class="btn btn-icon btn-ghost btn-danger desp-excluir" title="Excluir" aria-label="Excluir despesa">${UI.icone("excluir")}</button>
@@ -73,8 +71,8 @@ UI.Despesas = (() => {
   function renderResumo(linhas) {
     const alvo = $("resumoDespesas");
     if (!alvo) return;
-    const soma = linhas.reduce((s, d) => s + total(d), 0);
-    const porCat = Negocio.despesasPorCategoria(linhas, "", "");
+    const soma = linhas.reduce((s, d) => s + Resultados.totalDaDespesa(d), 0);
+    const porCat = Resultados.despesasPorCategoria(linhas, "", "");
     const maior = porCat[0];
     alvo.innerHTML = `
       <div class="resumo-item"><span>Total no período</span><strong>${moeda(soma)}</strong></div>
@@ -90,12 +88,6 @@ UI.Despesas = (() => {
     const cats = [...new Set(despesas.map((d) => d.categoria).filter(Boolean))].sort();
     sel.innerHTML = '<option value="">Todas</option>' +
       cats.map((c) => `<option value="${escapeHtml(c)}"${c === atual ? " selected" : ""}>${escapeHtml(c)}</option>`).join("");
-  }
-
-  function formatarData(iso) {
-    if (!iso) return "—";
-    const [, m, d] = iso.split("-");
-    return `${d}/${m}`;
   }
 
   // ---------------------------------------------------------------- Janela

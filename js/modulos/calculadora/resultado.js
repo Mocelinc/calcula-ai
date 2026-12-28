@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/result.js
+   Calcula.AI — calculadora/resultado.js
    O painel de resultados: dispara o cálculo, escreve os números na tela,
    monta a composição do preço (barra empilhada + lista, sem biblioteca)
    e o texto do "Copiar orçamento".
@@ -11,8 +11,8 @@ UI.Result = (() => {
   const el = UI.el;
   const $ = UI.$;
   const escapeHtml = UI.escapeHtml;
-  const formatGramas = UI.formatGramas;
-  const formatTempo = UI.formatTempo;
+  const formatGramas = Formato.gramas;
+  const formatTempo = Formato.tempo;
 
   let lastResult = null;
 
@@ -21,23 +21,23 @@ UI.Result = (() => {
     const r = Calculator.calcular(input);
     lastResult = r;
 
-    el.outPrecoUnitario.textContent = Calculator.formatarMoeda(r.precoFinal);
+    el.outPrecoUnitario.textContent = Formato.moeda(r.precoFinal);
 
     if (input.precoMarketeiro) {
       el.outPrecoMarketeiro.hidden = false;
-      el.outPrecoMarketeiro.textContent = `sem arredondar ${Calculator.formatarMoeda(r.precoSugerido)}`;
+      el.outPrecoMarketeiro.textContent = `sem arredondar ${Formato.moeda(r.precoSugerido)}`;
     } else {
       el.outPrecoMarketeiro.hidden = true;
     }
 
     el.outQtdLabel.textContent = r.quantidade;
-    el.outTotalQtd.textContent = Calculator.formatarMoeda(r.precoTotalQtd);
+    el.outTotalQtd.textContent = Formato.moeda(r.precoTotalQtd);
     UI.Calc.syncLote();
 
     el.pesoTotalDisplay.textContent = formatGramas(r.pesoTotalG);
-    el.outCustoTotal.textContent = Calculator.formatarMoeda(r.custoAjustado);
+    el.outCustoTotal.textContent = Formato.moeda(r.custoAjustado);
     // Lucro do preço que aparece na tela (com ou sem arredondamento).
-    el.outLucroUnitario.textContent = Calculator.formatarMoeda(r.lucroFinal);
+    el.outLucroUnitario.textContent = Formato.moeda(r.lucroFinal);
     el.outTempoTotal.textContent = formatTempo(r.tempoImpressaoH);
     el.outPesoTotalStat.textContent = formatGramas(r.pesoTotalG);
 
@@ -72,7 +72,7 @@ UI.Result = (() => {
    * logo abaixo dá os valores. Cores pelas variáveis --chart-* do tema.
    */
   function renderComposicao(r) {
-    const moeda = Calculator.formatarMoeda;
+    const moeda = Formato.moeda;
     const ajusteFalha = Math.max(0, r.custoAjustado - r.custoBase);
     const operacional = r.custoMaoDeObra + r.custoEmbalagem + r.custosExtras + ajusteFalha;
     const lucro = Math.max(0, r.lucroFinal);
@@ -136,7 +136,7 @@ UI.Result = (() => {
       pesoG: r.pesoPorPecaG,            // por peça, mesmo no modo lote
       precoSugerido: r.precoFinal,
     });
-    UI.flash(`"${nome}" salvo com custo de ${Calculator.formatarMoeda(r.custoAjustado)}. O preço você define na venda.`);
+    UI.flash(`"${nome}" salvo com custo de ${Formato.moeda(r.custoAjustado)}. O preço você define na venda.`);
   }
 
   // ------------------------------------------------------ Copiar orçamento
@@ -166,9 +166,9 @@ UI.Result = (() => {
       `🧾 Orçamento — ${nome}`,
       `Material: ${materiaisLinha || "-"}`,
       `Quantidade: ${r.quantidade}`,
-      `Valor unitário: ${Calculator.formatarMoeda(r.precoFinal)}`,
+      `Valor unitário: ${Formato.moeda(r.precoFinal)}`,
     ];
-    if (r.quantidade > 1) linhas.push(`Valor total: ${Calculator.formatarMoeda(r.precoTotalQtd)}`);
+    if (r.quantidade > 1) linhas.push(`Valor total: ${Formato.moeda(r.precoTotalQtd)}`);
     linhas.push("— Gerado com Calcula.AI");
     return linhas.join("\n");
   }

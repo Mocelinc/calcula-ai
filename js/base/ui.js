@@ -1,17 +1,19 @@
 /* =========================================================================
-   Calcula.AI — ui/core.js
-   O tronco da interface: cache de elementos, utilidades de formatação,
+   Calcula.AI — base/ui.js
+   O tronco da interface: cache de elementos,
    navegação entre telas e a inicialização que acorda os outros módulos.
 
-   Os módulos de ui/ pendurados aqui:
-     UI.Printers      ui/printers.js       tela Impressoras
-     UI.Rolos         ui/rolos.js          tela Estoque (rolos de filamento)
-     UI.Produtos      ui/produtos.js       tela Produtos
-     UI.Vendas        ui/vendas.js         tela Vendas e impressões
-     UI.MaterialRows  ui/material-rows.js  filamentos usados na peça
-     UI.Calc          ui/calc.js           entradas da calculadora
-     UI.Result        ui/result.js         recálculo, detalhamento e orçamento
-     UI.Settings      ui/settings.js       tela Ajustes e backup
+   As telas penduradas aqui, em js/modulos/:
+     UI.Calc          calculadora/entrada.js     o que a pessoa digita
+     UI.MaterialRows  calculadora/materiais.js   filamentos usados na peça
+     UI.Result        calculadora/resultado.js   recálculo, detalhe e orçamento
+     UI.Rolos         filamentos/tela.js         tela Estoque
+     UI.Vendas        impressoes/tela.js         tela Vendas e impressões
+     UI.Produtos      produtos/tela.js           tela Produtos
+     UI.Painel        resultados/painel.js       tela Painel
+     UI.Despesas      resultados/despesas.js     tela Despesas
+     UI.Settings      ajustes/tela.js            tela Ajustes e backup
+     UI.Printers      ajustes/impressoras.js     tela Impressoras
 
    Regra de convivência: um módulo nunca chama função interna de outro.
    Quem precisa recalcular chama UI.recalc().
@@ -34,16 +36,6 @@ const UI = (() => {
     return String(str).replace(/[&<>"']/g, (c) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     }[c]));
-  }
-
-  function formatGramas(g) {
-    const n = Number.isFinite(g) ? g : 0;
-    return `${(Math.round(n * 10) / 10).toString().replace(".", ",")} g`;
-  }
-
-  function formatTempo(horasDecimais) {
-    const totalMin = Math.round(Math.max(0, horasDecimais) * 60);
-    return `${Math.floor(totalMin / 60)}h ${totalMin % 60}min`;
   }
 
   function cacheElements() {
@@ -237,7 +229,7 @@ const UI = (() => {
     recalc();
   }
 
-  return { el, $, numVal, escapeHtml, formatGramas, formatTempo, showView, flash, icone,
+  return { el, $, numVal, escapeHtml, showView, flash, icone,
            isoLocal, ligarPeriodo,
            recalc, recarregarDados, init };
 })();

@@ -107,7 +107,7 @@ negócio. Cada uma viaja inteira, com um número de versão que só o servidor a
 3. Se outro aparelho gravou antes, o servidor recusa (409) e devolve a versão atual.
    O aparelho junta as duas e manda de novo.
 
-Para juntar (`js/sincronia.js`), o aparelho compara os dois lados com a última
+Para juntar (`js/base/sincronia.js`), o aparelho compara os dois lados com a última
 versão que os dois tinham em comum:
 
 - item novo em qualquer lado entra;

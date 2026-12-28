@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/produtos.js
+   Calcula.AI — produtos/tela.js
    Tela Produtos: o que você imprime, com preço de venda e custo médio.
    O custo médio é calculado pelas impressões já registradas, então ele
    acompanha a realidade em vez de ficar preso ao que foi digitado uma vez.
@@ -27,7 +27,7 @@ UI.Produtos = (() => {
   function produto(id) { return produtos.find((p) => p.id === id); }
 
   function custoMedio(p) {
-    const calculado = Negocio.custoMedioDoProduto(p.id, Storage.getRegistros(), UI.Rolos.lista());
+    const calculado = Impressoes.custoMedioDoProduto(p.id, Storage.getRegistros(), UI.Rolos.lista());
     return calculado || Number(p.custoMedio) || 0;
   }
 
@@ -42,7 +42,7 @@ UI.Produtos = (() => {
     corpo.innerHTML = produtos.map((p) => {
       const custo = custoMedio(p);
       const preco = Number(p.precoPadrao) || 0;
-      const margem = preco > 0 ? ((preco - custo) / preco) * 100 : 0;
+      const margem = Contas.margem(preco, preco - custo);
       const classeMargem = preco <= 0 ? "" : margem < 20 ? "ruim" : margem < 50 ? "media" : "boa";
       return `
         <tr data-id="${p.id}">
@@ -57,12 +57,12 @@ UI.Produtos = (() => {
           </td>
           <td><span class="selo selo-${p.categoria === "venda" ? "venda" : "pessoal"}">${p.categoria === "venda" ? "Venda" : "Uso pessoal"}</span></td>
           <td class="num">${preco > 0
-            ? Calculator.formatarMoeda(preco)
+            ? Formato.moeda(preco)
             : p.precoSugerido
-              ? `<span class="sugerido">a definir<span class="sub">sugestão ${Calculator.formatarMoeda(p.precoSugerido)}</span></span>`
+              ? `<span class="sugerido">a definir<span class="sub">sugestão ${Formato.moeda(p.precoSugerido)}</span></span>`
               : "a definir"}</td>
-          <td class="num">${custo > 0 ? Calculator.formatarMoeda(custo) : "—"}</td>
-          <td class="num ${classeMargem}">${preco > 0 ? margem.toFixed(0) + "%" : "—"}</td>
+          <td class="num">${custo > 0 ? Formato.moeda(custo) : "—"}</td>
+          <td class="num ${classeMargem}">${preco > 0 ? Formato.pct(margem) : "—"}</td>
           <td>${p.ativo === false ? "Não" : "Sim"}</td>
           <td class="acoes">
             <button type="button" class="btn btn-icon btn-ghost prod-editar" title="Editar" aria-label="Editar produto">${UI.icone("editar")}</button>

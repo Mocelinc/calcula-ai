@@ -14,22 +14,26 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 
 | Se a tarefa é sobre | Abra |
 | --- | --- |
-| Fórmula de custo, preço, lote, formatação de moeda | `js/calculator.js` (puro, sem DOM) |
-| Estoque de rolo, lucro da venda, indicadores do painel | `js/negocio.js` (puro, sem DOM) |
-| Salvar, ler, exportar e importar dados (e as fotos, `Storage.fotos`), conversar com o servidor | `js/storage.js` |
-| Juntar o que dois aparelhos mudaram | `js/sincronia.js` (puro, sem DOM) |
-| Catálogo de temas e troca de tema | `js/theme.js` + `css/themes.css` |
-| Cache de elementos, navegação, `UI.recalc()`, ícones, atalhos de período | `js/ui/core.js` |
-| Tela Calculadora: tempo, markup, risco, quantidade, lote | `js/ui/calc.js` |
-| Painel de resultados, composição do preço, copiar orçamento | `js/ui/result.js` |
-| Filamentos usados na peça (linhas multi-material) | `js/ui/material-rows.js` |
-| Tela Impressoras | `js/ui/printers.js` |
-| Tela Estoque (rolos de filamento) | `js/ui/rolos.js` |
-| Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/ui/produtos.js` |
-| Tela Vendas e impressões | `js/ui/vendas.js` |
-| Tela Despesas | `js/ui/despesas.js` |
-| Tela Painel (fechamento do período) | `js/ui/painel.js` |
-| Tela Ajustes e backup `.json` | `js/ui/settings.js` |
+| Fórmula de custo e preço da peça | `js/modulos/calculadora/regras.js` |
+| Tela Calculadora: o que se digita (tempo, margem, lote) | `js/modulos/calculadora/entrada.js` |
+| Tela Calculadora: filamentos da peça (várias cores) | `js/modulos/calculadora/materiais.js` |
+| Tela Calculadora: resultado, composição, copiar orçamento | `js/modulos/calculadora/resultado.js` |
+| Saldo do rolo, custo por grama, aviso de término | `js/modulos/filamentos/regras.js` |
+| Tela Estoque (rolos de filamento) | `js/modulos/filamentos/tela.js` |
+| Custo, lucro e gramas de um registro de impressão | `js/modulos/impressoes/regras.js` |
+| Tela Vendas e impressões | `js/modulos/impressoes/tela.js` |
+| Tela Produtos e a foto do produto (reduzir, mostrar, trocar) | `js/modulos/produtos/tela.js` |
+| Indicadores, comparação, resumo mensal, ranking | `js/modulos/resultados/regras.js` |
+| Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
+| Tela Despesas | `js/modulos/resultados/despesas.js` |
+| Tela Ajustes e backup `.json` | `js/modulos/ajustes/tela.js` |
+| Tela Impressoras | `js/modulos/ajustes/impressoras.js` |
+| Margem, quantidade e filtro de período | `js/base/contas.js` |
+| Moeda, gramas, quilos, datas e plural na tela | `js/base/formato.js` |
+| Salvar, ler, exportar e importar dados (e as fotos, `Storage.fotos`), conversar com o servidor | `js/base/storage.js` |
+| Juntar o que dois aparelhos mudaram | `js/base/sincronia.js` |
+| Catálogo de temas e troca de tema | `js/base/theme.js` + `css/themes.css` |
+| Cache de elementos, navegação, `UI.recalc()`, ícones, atalhos de período | `js/base/ui.js` |
 | Marcação de todas as telas e as janelas de cadastro | `index.html` |
 | Barra lateral, marca e área de conteúdo | `css/layout.css` |
 | Cards, formulários e botões | `css/components.css` |
@@ -44,16 +48,17 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 ## Regras da casa
 
 - **Sem build.** Arquivo novo precisa ser declarado no `index.html` como `<script defer>` ou
-  `<link>`, e a **ordem importa**: o CSS segue a cascata original e os módulos de `ui/`
-  dependem de `ui/core.js` ter rodado antes. Arquivo novo também entra na lista do `sw.js`
+  `<link>`, e a **ordem importa**: o CSS segue a cascata original e as telas dependem de
+  `js/base/ui.js` ter rodado antes. Arquivo novo também entra na lista do `sw.js`
   (e a `VERSAO` de lá sobe), senão o app instalado não o recebe.
-- **Os módulos de `ui/` conversam só pela fachada `UI`.** Nenhum deles chama função interna
+- **As telas conversam só pela fachada `UI`.** Nenhum deles chama função interna
   de outro. Para recalcular, `UI.recalc()`. Para trocar de tela, `UI.showView()`. Para avisar
   a pessoa, `UI.flash()`.
 - **Cor sempre por variável** de `css/themes.css` (`var(--primary)`, `var(--text)`…). Hex solto
   no CSS quebra sete dos oito temas.
-- **Regra de negócio não mora na interface.** Conta nova entra em `js/calculator.js`, que não
-  toca no DOM e é o que um dia vira endpoint.
+- **Regra de negócio não mora na tela.** Cada assunto tem o seu `regras.js`, puro: sem DOM e sem
+  storage. Conta nova entra lá, e a tela só mostra o resultado. Se dois assuntos precisam da
+  mesma conta, ela vai para `js/base/contas.js`; se é jeito de mostrar, `js/base/formato.js`.
 - **Grave só o item mexido.** `Storage.salvarItem(colecao, id, campos, antes)` e
   `Storage.removerItem(colecao, id)` partem do que está gravado agora. Regravar a lista
   inteira que a tela tem na memória apaga o que outra aba ou outro aparelho lançou.
@@ -68,6 +73,5 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 ## Para onde isso vai
 
 A ideia é migrar o back para FastAPI e o front para Ionic. A separação atual já prepara
-o caminho: `js/calculator.js` é lógica pura e vira serviço do back; `js/storage.js` é a
-única porta de dados e vira o cliente HTTP; cada arquivo de `js/ui/` corresponde a uma
-tela e vira um componente. Mexa em uma seção por vez.
+o caminho: os `regras.js` são lógica pura; `js/base/storage.js` é a única porta de dados;
+cada `tela.js` corresponde a uma tela e vira um componente. Mexa em um assunto por vez.

@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — storage.js
+   Calcula.AI — base/storage.js
    Camada de persistência. Os dados ficam no localStorage do navegador e,
    quando o servidor de casa está ao alcance, sobem para ele também.
    As fotos dos produtos ficam à parte, no IndexedDB (ver "Fotos" abaixo),

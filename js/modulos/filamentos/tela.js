@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/rolos.js
+   Calcula.AI — filamentos/tela.js
    Tela Estoque: um cartão por rolo de filamento, só de leitura, com o
    peso restante em destaque. Editar abre a janela #dlgRolo. O peso
    restante nunca é digitado — ele sai do peso inicial menos o que as
@@ -23,34 +23,27 @@ UI.Rolos = (() => {
   function registros() { return Storage.getRegistros(); }
   function config() { return Storage.getNegocio(); }
 
-  function estado(rolo) { return Negocio.estadoDoRolo(rolo, registros(), config()); }
+  function estado(rolo) { return Filamentos.estadoDoRolo(rolo, registros(), config()); }
 
   // --------------------------------------------------------------- Desenho
 
   const ROTULO = { ok: "ok", baixo: "estoque baixo", esgotado: "esgotado" };
-
-  function dataCurta(iso) {
-    if (!iso) return "";
-    const [a, m, d] = iso.split("-");
-    return `${d}/${m}/${a.slice(2)}`;
-  }
 
   function render() {
     const regs = registros();
     const cfg = config();
 
     el.materialList.innerHTML = rolos.map((p) => {
-      const e = Negocio.estadoDoRolo(p, regs, cfg);
-      const acabando = e.diasRestantes !== null && e.diasRestantes <= cfg.alertaTerminoDias;
-      const selo = acabando && e.status !== "esgotado"
-        ? `<span class="selo selo-baixo">acaba em ~${e.diasRestantes} dia${e.diasRestantes === 1 ? "" : "s"}</span>`
+      const e = Filamentos.estadoDoRolo(p, regs, cfg);
+      const selo = e.acabando && e.status !== "esgotado"
+        ? `<span class="selo selo-baixo">acaba em ~${Formato.plural(e.diasRestantes, "dia")}</span>`
         : `<span class="selo selo-${e.status}">${ROTULO[e.status]}</span>`;
       const sobre = [p.material, p.cor, p.marca].filter(Boolean).map(escapeHtml).join(" · ");
       const detalhe = [
-        `de ${e.inicial.toFixed(0)} g`,
-        `${Calculator.formatarMoeda(e.custoKg)}/kg`,
-        e.usado > 0 ? `${e.usado.toFixed(0)} g usados` : "",
-        p.dataCompra ? `comprado em ${dataCurta(p.dataCompra)}` : "",
+        `de ${Formato.gramasInteiras(e.inicial)}`,
+        `${Formato.moeda(e.custoKg)}/kg`,
+        e.usado > 0 ? `${Formato.gramasInteiras(e.usado)} usados` : "",
+        p.dataCompra ? `comprado em ${Formato.diaMesAno(p.dataCompra)}` : "",
       ].filter(Boolean).join(" · ");
       return `
       <article class="item-card rolo-item" data-id="${p.id}">
@@ -62,11 +55,11 @@ UI.Rolos = (() => {
           <button type="button" class="btn btn-ghost btn-sm item-editar">Editar</button>
         </header>
         <div class="rolo-qtd">
-          <strong>${e.restante.toFixed(0)} g</strong>
+          <strong>${Formato.gramasInteiras(e.restante)}</strong>
           ${selo}
         </div>
-        <div class="barra-estoque" title="${e.pct.toFixed(0)}% restante">
-          <div class="barra-estoque-fill nivel-${acabando && e.status === "ok" ? "baixo" : e.status}" style="width:${Math.max(0, Math.min(100, e.pct))}%"></div>
+        <div class="barra-estoque" title="${Formato.pct(e.pct)} restante">
+          <div class="barra-estoque-fill nivel-${e.acabando && e.status === "ok" ? "baixo" : e.status}" style="width:${Math.max(0, Math.min(100, e.pct))}%"></div>
         </div>
         <p class="item-card-detalhe">${detalhe}</p>
       </article>`;
@@ -82,16 +75,15 @@ UI.Rolos = (() => {
     const regs = registros(), cfg = config();
     let gramas = 0, valor = 0, baixos = 0;
     rolos.forEach((p) => {
-      const e = Negocio.estadoDoRolo(p, regs, cfg);
+      const e = Filamentos.estadoDoRolo(p, regs, cfg);
       gramas += e.restante;
-      valor += e.restante * e.custoG;
-      const acabando = e.diasRestantes !== null && e.diasRestantes <= cfg.alertaTerminoDias;
-      if (e.status !== "ok" || acabando) baixos++;
+      valor += e.valorRestante;
+      if (e.pedeAtencao) baixos++;
     });
     alvo.innerHTML = `
       <div class="resumo-item"><span>Rolos</span><strong>${rolos.length}</strong></div>
-      <div class="resumo-item"><span>Filamento em estoque</span><strong>${(gramas / 1000).toFixed(2).replace(".", ",")} kg</strong></div>
-      <div class="resumo-item"><span>Valor parado</span><strong>${Calculator.formatarMoeda(valor)}</strong></div>
+      <div class="resumo-item"><span>Filamento em estoque</span><strong>${Formato.quilos(gramas)}</strong></div>
+      <div class="resumo-item"><span>Valor parado</span><strong>${Formato.moeda(valor)}</strong></div>
       <div class="resumo-item ${baixos ? "atencao" : ""}"><span>Precisam de atenção</span><strong>${baixos}</strong></div>`;
   }
 
@@ -99,7 +91,7 @@ UI.Rolos = (() => {
 
   function lista() { return rolos; }
   function rolo(id) { return rolos.find((p) => p.id === id); }
-  function preco(id) { return Negocio.custoPorKg(rolo(id)); }
+  function preco(id) { return Filamentos.custoPorKg(rolo(id)); }
   function existe(id) { return rolos.some((p) => p.id === id); }
   function primeiroId() { return rolos[0] ? rolos[0].id : ""; }
 
@@ -158,7 +150,7 @@ UI.Rolos = (() => {
       alert("Você precisa manter ao menos um rolo cadastrado.");
       return;
     }
-    const usos = Storage.getRegistros().filter((r) => Negocio.filamentosDe(r).some((f) => f.roloId === p.id)).length;
+    const usos = Storage.getRegistros().filter((r) => Impressoes.filamentosDe(r).some((f) => f.roloId === p.id)).length;
     const aviso = usos
       ? `"${p.nome}" aparece em ${usos} registro${usos === 1 ? "" : "s"} de impressão. Excluir o rolo mantém os registros, mas eles ficam sem filamento. Continuar?`
       : `Excluir "${p.nome}"?`;

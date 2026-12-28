@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — theme.js
+   Calcula.AI — base/theme.js
    Catálogo de temas + seletor visual (menu com amostras de cor) na sidebar.
    A troca acontece pelo atributo [data-theme] na <html>.
    ========================================================================= */

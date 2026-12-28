@@ -1,5 +1,5 @@
 /* =========================================================================
-   Calcula.AI — ui/vendas.js
+   Calcula.AI — impressoes/tela.js
    Tela Vendas e impressões: cada linha é uma impressão que aconteceu.
    É ela que amarra o resto — consome gramas do rolo, usa o custo do
    produto e alimenta o faturamento. Uso pessoal entra aqui também, mas
@@ -10,7 +10,7 @@
 UI.Vendas = (() => {
   const $ = UI.$;
   const escapeHtml = UI.escapeHtml;
-  const moeda = (v) => Calculator.formatarMoeda(v);
+  const moeda = Formato.moeda;
 
   let registros = [];
   let editando = null;
@@ -36,7 +36,7 @@ UI.Vendas = (() => {
   function filtrados() {
     const de = $("vendaDe").value, ate = $("vendaAte").value;
     return registros
-      .filter((r) => Negocio.dentroDoPeriodo(r.data, de, ate))
+      .filter((r) => Contas.dentroDoPeriodo(r.data, de, ate))
       .filter((r) => {
         if (filtro === "venda" || filtro === "pessoal") return r.tipo === filtro;
         if (filtro === "receber") return r.tipo === "venda" && r.statusPagamento !== "pago";
@@ -58,7 +58,7 @@ UI.Vendas = (() => {
     const rolos = UI.Rolos.lista();
     corpo.innerHTML = linhas.map((reg) => {
       const prod = UI.Produtos.produto(reg.produtoId);
-      const t = Negocio.totaisDoRegistro(reg, rolos);
+      const t = Impressoes.totaisDoRegistro(reg, rolos);
       const venda = reg.tipo === "venda";
       const fils = t.filamentos.map((f) => {
         const r = UI.Rolos.rolo(f.roloId);
@@ -68,13 +68,13 @@ UI.Vendas = (() => {
       const nome = prod ? prod.nome : reg.produtoNome || "Sem produto";
       return `
         <tr data-id="${reg.id}" class="${venda ? "" : "linha-pessoal"}">
-          <td>${formatarData(reg.data)}</td>
+          <td>${Formato.diaMes(reg.data)}</td>
           <td>
             <div class="celula-produto">
               ${UI.Produtos.miniaturaHtml(prod)}
               <div>
                 <strong>${escapeHtml(nome)}</strong>${venda ? "" : ' <span class="selo selo-pessoal">uso pessoal</span>'}
-                <span class="sub" title="${escapeHtml(fils.join(", "))}">${escapeHtml(filamentoTexto)} · ${t.pesoTotalG.toFixed(0)} g</span>
+                <span class="sub" title="${escapeHtml(fils.join(", "))}">${escapeHtml(filamentoTexto)} · ${Formato.gramasInteiras(t.pesoTotalG)}</span>
               </div>
             </div>
           </td>
@@ -99,19 +99,13 @@ UI.Vendas = (() => {
     const alvo = $("resumoVendas");
     if (!alvo) return;
     const de = $("vendaDe").value, ate = $("vendaAte").value;
-    const ind = Negocio.indicadores(registros, Storage.getDespesas(), UI.Rolos.lista(), de, ate);
+    const ind = Resultados.indicadores(registros, Storage.getDespesas(), UI.Rolos.lista(), de, ate);
     alvo.innerHTML = `
       <div class="resumo-item"><span>Faturamento</span><strong>${moeda(ind.faturamento)}</strong></div>
       <div class="resumo-item"><span>Recebido</span><strong class="boa">${moeda(ind.recebido)}</strong></div>
       <div class="resumo-item ${ind.aReceber > 0 ? "atencao" : ""}"><span>A receber</span><strong>${moeda(ind.aReceber)}</strong></div>
       <div class="resumo-item"><span>Lucro das vendas</span><strong>${moeda(ind.lucroVendas)}</strong></div>
-      <div class="resumo-item"><span>Filamento usado</span><strong>${(ind.pesoTotal / 1000).toFixed(2).replace(".", ",")} kg</strong></div>`;
-  }
-
-  function formatarData(iso) {
-    if (!iso) return "—";
-    const [a, m, d] = iso.split("-");
-    return `${d}/${m}`;
+      <div class="resumo-item"><span>Filamento usado</span><strong>${Formato.quilos(ind.pesoTotal)}</strong></div>`;
   }
 
   // ---------------------------------------------------------------- Janela
@@ -144,7 +138,7 @@ UI.Vendas = (() => {
 
   function montarFilamentos(reg) {
     $("vendaFilamentos").innerHTML = "";
-    const fils = reg ? Negocio.filamentosDe(reg) : [];
+    const fils = reg ? Impressoes.filamentosDe(reg) : [];
     if (!fils.length) linhaFilamento(UI.Rolos.primeiroId(), 0);
     else fils.forEach((f) => linhaFilamento(f.roloId, f.pesoUnitG));
   }
@@ -210,13 +204,13 @@ UI.Vendas = (() => {
   function previa() {
     const reg = lerFormulario();
     const rolos = UI.Rolos.lista();
-    const t = Negocio.totaisDoRegistro(reg, rolos);
-    const partes = [`${t.pesoTotalG.toFixed(0)} g de filamento`,
+    const t = Impressoes.totaisDoRegistro(reg, rolos);
+    const partes = [`${Formato.gramasInteiras(t.pesoTotalG)} de filamento`,
                     `material ${moeda(t.custoMaterialTotal)}`,
                     `custo ${moeda(t.custoTotal)}`];
     if (reg.tipo === "venda") {
       partes.push(`valor ${moeda(t.valorTotal)}`);
-      partes.push(`lucro ${moeda(t.lucro)} (${t.margem.toFixed(0)}%)`);
+      partes.push(`lucro ${moeda(t.lucro)} (${Formato.pct(t.margem)})`);
     }
 
     // Quanto sobra em cada rolo depois deste registro. Se estiver editando,
@@ -225,14 +219,9 @@ UI.Vendas = (() => {
       const rolo = UI.Rolos.rolo(f.roloId);
       if (!rolo) return null;
       const e = UI.Rolos.estado(rolo);
-      let devolver = 0;
-      if (editando) {
-        devolver = Negocio.filamentosDe(editando)
-          .filter((x) => x.roloId === f.roloId)
-          .reduce((s, x) => s + x.pesoUnitG * Math.max(1, editando.qtd), 0);
-      }
+      const devolver = editando ? Impressoes.gramasDoRolo(editando, f.roloId) : 0;
       const sobra = e.restante + devolver - f.pesoUnitG * reg.qtd;
-      return `${rolo.nome}: ${Math.max(0, sobra).toFixed(0)} g`;
+      return `${rolo.nome}: ${Formato.gramasInteiras(Math.max(0, sobra))}`;
     }).filter(Boolean);
 
     $("previaVenda").textContent = partes.join(" · ") + (sobras.length ? ` — sobra ${sobras.join(", ")}` : "");
