@@ -21,7 +21,7 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Saldo do rolo, custo por grama, aviso de término, o que comprar | `js/modulos/filamentos/regras.js` |
 | Tela Estoque (rolos de filamento) | `js/modulos/filamentos/tela.js` |
 | Janela do rolo: extrato, balança, compra, "acabou", etiqueta | `js/modulos/filamentos/ficha.js` |
-| Desenho do QR da etiqueta | `js/modulos/filamentos/qr.js` |
+| Desenho do QR, da etiqueta do rolo e da placa do Criar | `js/modulos/filamentos/qr.js` |
 | Custo, lucro e gramas de um registro de impressão | `js/modulos/impressoes/regras.js` |
 | Tela Vendas e impressões, desfazer um registro | `js/modulos/impressoes/tela.js` |
 | Botão "Imprimi" do produto, com a falha | `js/modulos/impressoes/imprimi.js` |
@@ -41,9 +41,10 @@ Abra só o arquivo da linha correspondente — cada um é autossuficiente.
 | Tela Painel (fechamento do período) | `js/modulos/resultados/painel.js` |
 | Tela Despesas | `js/modulos/resultados/despesas.js` |
 | Tela Criar: lista de nomes, prévia, baixar e fazer pedido | `js/modulos/criar/tela.js` |
-| Formatos do Criar (placa de carro, redondo, carimbos), o que cada um pergunta, e a imagem que vira logo | `js/modulos/criar/modelos.js` |
+| Formatos do Criar (placa de carro, redondo, carimbos, placas com QR), o que cada um pergunta, e a imagem que vira logo | `js/modulos/criar/modelos.js` |
 | Chaveiro que acompanha o desenho, as fontes e as letras em milímetros | `js/modulos/criar/chaveiro.js` |
-| Limite de letra fina, medidas aceitas e nome dos arquivos | `js/modulos/criar/regras.js` |
+| Limite de letra fina, medidas aceitas, nome dos arquivos e o texto do QR (Pix, Wi-Fi, link) | `js/modulos/criar/regras.js` |
+| Peças que vão para a mesa: vão da tag NFC, cabo do carimbo, pé da placa | `js/modulos/criar/montagem.js` |
 | Do desenho à malha: contorno, furo, triângulos e medir o traço | `js/modulos/criar/forma.js` |
 | Escrever o `.3mf` de duas cores e o `.zip` | `js/modulos/criar/arquivo.js` |
 | Tela Ajustes e backup `.json` | `js/modulos/ajustes/tela.js` |

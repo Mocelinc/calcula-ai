@@ -440,7 +440,7 @@
     <header class="view-header">
       <div>
         <h2>Criar</h2>
-        <p class="hint">Escolha chaveiro ou carimbo, ponha nomes, uma logo ou os dois, e baixe os arquivos prontos para o Bambu Studio.</p>
+        <p class="hint">Escolha a peça, ponha nomes, uma logo ou os dois, e baixe os arquivos prontos para o Bambu Studio.</p>
       </div>
       <div class="cabecalho-botoes">
         <button type="button" id="btnCriarPedido" class="btn btn-ghost" disabled>Fazer pedido</button>
@@ -455,11 +455,55 @@
           <div class="chip-row" id="criarTipo" role="group" aria-label="O que você vai criar">
             <button type="button" class="chip is-active" data-valor="chaveiro" aria-pressed="true">Chaveiro</button>
             <button type="button" class="chip" data-valor="carimbo" aria-pressed="false">Carimbo</button>
+            <button type="button" class="chip" data-valor="qr" aria-pressed="false">Placa com QR</button>
           </div>
         </div>
         <div>
           <span class="label-como">Formato</span>
           <div class="chip-row" id="criarModelo" role="group" aria-label="Formato"></div>
+        </div>
+        <div id="criarCampoQr" class="criar-logo" hidden>
+          <span class="label-como">O que o QR faz</span>
+          <div class="chip-row" id="criarQrAssunto" role="group" aria-label="O que o QR faz">
+            <button type="button" class="chip is-active" data-valor="link" aria-pressed="true">Abre um link</button>
+            <button type="button" class="chip" data-valor="pix" aria-pressed="false">Recebe Pix</button>
+            <button type="button" class="chip" data-valor="wifi" aria-pressed="false">Conecta no Wi-Fi</button>
+          </div>
+          <div id="criarQr-link">
+            <div class="field">
+              <label for="criarQrTexto">Link, @ do Instagram ou texto</label>
+              <input type="text" id="criarQrTexto" autocomplete="off" placeholder="@minhaloja" />
+            </div>
+          </div>
+          <div id="criarQr-pix" class="criar-logo" hidden>
+            <div class="field">
+              <label for="criarPixChave">Chave Pix</label>
+              <input type="text" id="criarPixChave" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="criarPixNome">Nome de quem recebe</label>
+              <input type="text" id="criarPixNome" autocomplete="off" maxlength="25" />
+            </div>
+            <div class="field">
+              <label for="criarPixCidade">Cidade</label>
+              <input type="text" id="criarPixCidade" autocomplete="off" maxlength="15" />
+            </div>
+            <div class="field">
+              <label for="criarPixValor">Valor <span class="opcional">(vazio: quem paga digita)</span></label>
+              <input type="text" id="criarPixValor" autocomplete="off" inputmode="decimal" />
+            </div>
+          </div>
+          <div id="criarQr-wifi" class="criar-logo" hidden>
+            <div class="field">
+              <label for="criarWifiRede">Nome da rede</label>
+              <input type="text" id="criarWifiRede" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="criarWifiSenha">Senha da rede</label>
+              <input type="text" id="criarWifiSenha" autocomplete="off" />
+            </div>
+          </div>
+          <p class="hint" id="criarQrLido" role="status"></p>
         </div>
         <div class="field" id="criarCampoLogo">
           <label for="criarLogo">Logo ou imagem <span class="opcional">(opcional)</span></label>
@@ -493,6 +537,35 @@
             <button type="button" class="chip" data-valor="cursiva" aria-pressed="false">Cursiva</button>
           </div>
         </div>
+        <div id="criarCampoCabo" hidden>
+          <label class="check" for="criarCabo">
+            <input type="checkbox" id="criarCabo" checked />
+            <span>Com cabo de encaixe, no mesmo arquivo</span>
+          </label>
+        </div>
+        <div id="criarCampoNfc">
+          <label class="check" for="criarNfc">
+            <input type="checkbox" id="criarNfc" />
+            <span>Com tag NFC dentro</span>
+          </label>
+          <div id="criarNfcAjustes" hidden>
+            <div class="field-row two-col">
+          <div class="field">
+            <label for="criarTag">Diâmetro da tag</label>
+            <div class="input-unidade"><input type="number" id="criarTag" step="0.5" inputmode="decimal" /><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="criarTagEspessura">Espessura da tag</label>
+            <div class="input-unidade"><input type="number" id="criarTagEspessura" step="0.1" inputmode="decimal" /><span>mm</span></div>
+          </div>
+            </div>
+          <div class="field">
+            <label for="criarCamada">Altura da camada no Bambu</label>
+            <div class="input-unidade"><input type="number" id="criarCamada" step="0.01" inputmode="decimal" /><span>mm</span></div>
+          </div>
+            <p class="hint"><strong>A pausa você põe no Bambu.</strong> Fatie com esta mesma altura de camada. Na régua da direita, desça até a camada mostrada na prévia, a primeira que tampa o vão. Clique com o botão direito no <strong>+</strong> e escolha <strong>Adicionar pausa</strong>. Quando a impressora parar, ponha a tag no vão e mande continuar.</p>
+          </div>
+        </div>
         <div>
           <span class="label-como">Bico da impressora</span>
           <div class="chip-row" id="criarBico" role="group" aria-label="Bico da impressora">
@@ -504,6 +577,10 @@
           <div class="field">
             <label for="criarAltura">Altura da letra</label>
             <div class="input-unidade"><input type="number" id="criarAltura" step="0.5" inputmode="decimal" /><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="criarTamanhoQr">Tamanho do QR</label>
+            <div class="input-unidade"><input type="number" id="criarTamanhoQr" step="1" inputmode="decimal" /><span>mm</span></div>
           </div>
           <div class="field">
             <label for="criarTamanhoLogo">Tamanho da logo</label>
@@ -525,6 +602,7 @@
             <input type="color" id="criarCorNome" value="#ffffff" />
           </div>
         </div>
+        <p class="criar-aviso" id="criarCorErro" role="status"></p>
         <p class="hint">As cores aqui são só da prévia. No Bambu Studio, a placa usa o filamento 1 e o desenho, o filamento 2.</p>
         </div>
         <div class="field">
@@ -552,6 +630,10 @@
               <label for="criarFuro">Furo da argola</label>
               <div class="input-unidade"><input type="number" id="criarFuro" step="0.1" inputmode="decimal" /><span>mm</span></div>
             </div>
+          <div class="field">
+            <label for="criarFolga">Folga do encaixe</label>
+            <div class="input-unidade"><input type="number" id="criarFolga" step="0.05" inputmode="decimal" /><span>mm</span></div>
+          </div>
           </div>
           <div class="field-row two-col">
             <div class="field">
@@ -1680,6 +1762,7 @@
 <script src="js/modulos/criar/forma.js" defer></script>
 <script src="js/modulos/criar/arquivo.js" defer></script>
 <script src="js/modulos/criar/chaveiro.js" defer></script>
+<script src="js/modulos/criar/montagem.js" defer></script>
 <script src="js/modulos/criar/modelos.js" defer></script>
 <script src="js/modulos/calculadora/entrada.js" defer></script>
 <script src="js/modulos/calculadora/materiais.js" defer></script>

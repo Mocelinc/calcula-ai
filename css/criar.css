@@ -37,6 +37,7 @@
 /* No carimbo tudo é da mesma cor: o tom mais claro mostra o que é alto. */
 .criar-uma-cor .criar-placa { fill: var(--text-muted); }
 .criar-uma-cor .criar-nome { fill: var(--text); }
+.criar-tag { fill: none; stroke: var(--warning); stroke-width: .5; stroke-dasharray: 2 1.5; }
 .criar-fino { fill: var(--danger); }
 .criar-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .criar-linha .hint { display: block; margin: 0; font-variant-numeric: tabular-nums; }

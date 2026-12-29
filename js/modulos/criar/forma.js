@@ -175,7 +175,10 @@ const Forma = (() => {
 
   const _giro = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
   const _mesmo = (p, q) => p[0] === q[0] && p[1] === q[1];
-  const _noTriangulo = (p, a, b, c) => _giro(a, b, p) >= 0 && _giro(b, c, p) >= 0 && _giro(c, a, p) >= 0;
+  // Ponto em cima da linha conta como dentro. A tolerância é para a sujeira da
+  // conta: num QR há centenas de cantos alinhados.
+  const QUASE = 1e-9;
+  const _noTriangulo = (p, a, b, c) => _giro(a, b, p) >= -QUASE && _giro(b, c, p) >= -QUASE && _giro(c, a, p) >= -QUASE;
 
   /** Liga um furo ao contorno por um corte, para sobrar uma volta só. */
   function _emendar(volta, furo, pts) {
@@ -202,6 +205,15 @@ const Forma = (() => {
       const inclina = Math.abs(p[1] - M[1]) / (p[0] - M[0] || 1e-12);
       if (inclina < melhor) { melhor = inclina; alvo = i; }
     });
+    // Canto que já recebeu outro furo aparece repetido na volta. Só serve a
+    // cópia que enxerga este furo pelo lado de dentro.
+    const T = pts[volta[alvo]], ve = volta.findIndex((id, i) => {
+      if (!_mesmo(pts[id], T)) return false;
+      const ant = pts[volta[(i + volta.length - 1) % volta.length]], seg = pts[volta[(i + 1) % volta.length]];
+      const a = _giro(ant, T, M) > 0, b = _giro(T, seg, M) > 0;
+      return _giro(ant, T, seg) > 0 ? a && b : a || b;
+    });
+    if (ve >= 0) alvo = ve;
     return [...volta.slice(0, alvo + 1), ...furo.slice(m), ...furo.slice(0, m + 1), ...volta.slice(alvo)];
   }
 
@@ -224,7 +236,7 @@ const Forma = (() => {
       i %= n;
       const ia = volta[(i + n - 1) % n], ib = volta[i], ic = volta[(i + 1) % n];
       const A = pts[ia], B = pts[ib], C = pts[ic];
-      let ponta = _giro(A, B, C) > 1e-12;
+      let ponta = _giro(A, B, C) > QUASE;
       for (let k = 0; ponta && k < n; k++) {
         const p = pts[volta[k]];
         if (_mesmo(p, A) || _mesmo(p, B) || _mesmo(p, C)) continue;
@@ -262,6 +274,47 @@ const Forma = (() => {
       }
     }
     return { v, t };
+  }
+
+  /** Várias cascas numa malha só. */
+  function juntarMalhas(lista) {
+    const v = [], t = [];
+    for (const m of lista) {
+      const b = v.length;
+      for (const p of m.v) v.push(p);
+      for (const [p, q, r] of m.t) t.push([b + p, b + q, b + r]);
+    }
+    return { v, t };
+  }
+
+  /** Troca o lado de fora pelo de dentro. */
+  const virar = ({ v, t }) => ({ v, t: t.map(([p, q, r]) => [p, r, q]) });
+
+  /** Gira um perfil [raio, z], de baixo para cima, em volta do eixo z. */
+  function tornear(perfil, lados = 96) {
+    const v = [], t = [], n = lados, topo = (perfil.length - 1) * n;
+    for (const [raio, z] of perfil) for (const [x, y] of circulo(0, 0, raio, n)) v.push([x, y, z]);
+    for (let k = 0; k < topo; k += n) for (let i = 0; i < n; i++) {
+      const p = k + i, q = k + (i + 1) % n;
+      t.push([p, q, q + n], [p, q + n, p + n]);
+    }
+    const baixo = v.length, cima = baixo + 1;
+    v.push([0, 0, perfil[0][1]], [0, 0, perfil[perfil.length - 1][1]]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; t.push([baixo, j, i], [cima, topo + i, topo + j]); }
+    return { v, t };
+  }
+
+  /** Distância de um ponto até a borda mais próxima da área; 0 se está fora ou num furo. */
+  function folga(p, lista) {
+    const g = lista.find((x) => dentro(p, x.fora));
+    if (!g || g.furos.some((f) => dentro(p, f))) return 0;
+    let perto = Infinity;
+    for (const c of [g.fora, ...g.furos]) c.forEach((a, i) => {
+      const b = c[(i + 1) % c.length], dx = b[0] - a[0], dy = b[1] - a[1];
+      const k = Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      perto = Math.min(perto, Math.hypot(a[0] + k * dx - p[0], a[1] + k * dy - p[1]));
+    });
+    return perto;
   }
 
   /**
@@ -363,5 +416,5 @@ const Forma = (() => {
     return c;
   }
 
-  return { contornos, area, simplificar, areas, circulo, distancia, crescer, triangular, extrudar, conferir, medir, caminho, mover, caixa };
+  return { contornos, area, simplificar, areas, circulo, distancia, crescer, triangular, extrudar, juntarMalhas, virar, tornear, folga, conferir, medir, caminho, mover, caixa };
 })();

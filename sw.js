@@ -42,6 +42,7 @@ const ARQUIVOS = [
   "./js/modulos/criar/forma.js",
   "./js/modulos/criar/arquivo.js",
   "./js/modulos/criar/chaveiro.js",
+  "./js/modulos/criar/montagem.js",
   "./js/modulos/criar/modelos.js",
   "./js/modulos/calculadora/entrada.js",
   "./js/modulos/calculadora/materiais.js",

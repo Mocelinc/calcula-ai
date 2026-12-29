@@ -79,10 +79,13 @@ const Chaveiro = (() => {
     return lista;
   }
 
-  /** A peça de qualquer modelo: centralizada e com tudo o que a tela precisa dizer. */
-  function pronta(nome, altura, m, desenho, placa) {
+  /**
+   * A peça de qualquer modelo: centralizada e com tudo o que a tela precisa dizer.
+   * medido: a parte do desenho em que faz sentido procurar traço fino.
+   */
+  function pronta(nome, altura, m, desenho, placa, medido = desenho) {
     const b = Forma.caixa(placa), dx = -(b[0] + b[2]) / 2, dy = -(b[1] + b[3]) / 2;
-    const fino = Forma.medir(desenho);
+    const fino = Forma.medir(medido);
     return {
       nome, altura,
       letras: Forma.mover(desenho, dx, dy), placa: Forma.mover(placa, dx, dy),
@@ -104,9 +107,11 @@ const Chaveiro = (() => {
    * @param {Array} desenho áreas em mm
    * @param {number[]} barra [x1, y1, x2, y2] que segura pedaços separados
    * @param {number} cy altura do centro da argola
+   * @param {null|{x:number, y:number, r:number}} roda a placa cresce até cobrir este círculo
    */
-  function _placaEmVolta(desenho, barra, cy, m) {
-    const [x1, y1, x2, y2] = Forma.caixa(desenho), P = PONTO_PLACA;
+  function _placaEmVolta(desenho, barra, cy, m, roda) {
+    const P = PONTO_PLACA, caixa = Forma.caixa(desenho), r = roda ? Math.max(0.5, roda.r - m.contorno) : 0;
+    const [x1, y1, x2, y2] = roda ? [Math.min(caixa[0], roda.x - r), Math.min(caixa[1], roda.y - r), Math.max(caixa[2], roda.x + r), Math.max(caixa[3], roda.y + r)] : caixa;
     const raioFora = m.furo / 2 + m.parede, cx = x1 - m.contorno - m.furo / 2;
     // Logo com partes soltas pode deixar a placa em pedaços: arredondar mais os
     // cantos de dentro vai fechando os vãos até sobrar uma peça só.
@@ -122,6 +127,7 @@ const Chaveiro = (() => {
       c.beginPath();
       c.arc(cx, -cy, Math.max(0.5, raioFora - m.contorno), 0, 2 * Math.PI);
       c.fill();
+      if (roda) { c.beginPath(); c.arc(roda.x, -roda.y, r, 0, 2 * Math.PI); c.fill(); }
       const cheia = Forma.crescer(_grade(c), m.contorno / P, raio / P);
       const placa = Forma.mover(Forma.areas(Forma.contornos(cheia, P).map((v) => Forma.simplificar(v, 0.03))), ox, oy)
         .map((f) => ({ fora: f.fora, furos: [] }));      // buraco no meio da placa só enfraquece
@@ -154,22 +160,11 @@ const Chaveiro = (() => {
     if (logo) desenho.push(...posicionar(logo, lado, nome ? Forma.caixa(desenho)[0] - vao * k - daLogo * k / 2 : 0, meio));
     const [x1, , x2] = Forma.caixa(desenho);
     const barra = nome ? [x1, 0, x2, meio] : [x1, -1.5, 0, 1.5];
-    const placa = _placaEmVolta(desenho, barra, logo ? meio : altura / 4, m);
+    // Nome é mais baixo que a tag: a placa ganha uma roda no meio para ela caber.
+    const roda = m.vao ? { x: (x1 + x2) / 2, y: meio, r: m.vao.raio + 1.8 } : null;
+    const placa = _placaEmVolta(desenho, barra, logo || roda ? meio : altura / 4, m, roda);
     return { ...pronta(nome, altura, m, desenho, placa), reduzida: nome !== "" && altura < m.altura - 0.005, logo: logo ? lado : 0 };
   }
 
-  /** As duas partes, conferidas. Malha com defeito para aqui e não vira arquivo. */
-  function partes(peca) {
-    const lista = [
-      { nome: "Placa", filamento: 1, malha: Forma.extrudar(peca.placa, 0, peca.base) },
-      { nome: "Desenho", filamento: peca.umaCor ? 1 : 2, malha: Forma.extrudar(peca.letras, peca.base, peca.base + peca.relevo) },
-    ];
-    for (const p of lista) if (!Forma.conferir(p.malha).ok) throw new Error(`malha aberta em ${p.nome}`);
-    return lista;
-  }
-
-  /** @returns {Promise<Uint8Array>} o .3mf */
-  async function arquivo(peca) { return Arquivo3D.tresMF(peca.nome, partes(peca)); }
-
-  return { FONTES, carregarFonte, letras, posicionar, pronta, montar, partes, arquivo };
+  return { FONTES, carregarFonte, letras, posicionar, pronta, montar };
 })();

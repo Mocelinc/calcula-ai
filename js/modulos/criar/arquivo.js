@@ -3,6 +3,7 @@
    Escreve o arquivo .3mf com uma parte por cor e junta vários num .zip.
    A arrumação é a que o Bambu Studio grava: as partes em 3D/Objects/ e, em
    Metadata/model_settings.config, qual filamento do AMS pinta cada uma.
+   Pode levar uma pausa, para encaixar algo no meio da impressão.
    O arquivo não leva configuração de impressão: quem escolhe impressora,
    bico e velocidade é a pessoa, no Bambu. Puro: sem DOM e sem storage.
    ========================================================================= */
@@ -88,29 +89,46 @@ const Arquivo3D = (() => {
     + `<Relationship Target="${alvo}" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`);
 
   /**
-   * @param {string} nome como a peça aparece no Bambu
-   * @param {{nome:string, filamento:number, malha:object}[]} partes uma por cor
-   * @param {{x:number, y:number}} centro onde a peça fica na mesa
+   * @param {string} titulo
+   * @param {{nome:string, x:number, y:number, partes:{nome:string, filamento:number, malha:object}[]}[]} pecas
+   *   cada peça na sua posição da mesa, com uma parte por cor
+   * @param {null|number} pausa altura, em mm, do topo da camada que só começa depois da pausa
    * @returns {Promise<Uint8Array>}
    */
-  function tresMF(nome, partes, centro = { x: 90, y: 90 }) {
-    const peca = partes.length + 1, SUB = "/3D/Objects/object_1.model";
-    const onde = `1 0 0 0 1 0 0 0 1 ${centro.x} ${centro.y} 0`;
+  function tresMF(titulo, pecas, pausa = null) {
+    const SUB = "/3D/Objects/object_1.model";
+    let id = 0;
+    const lista = pecas.map((p) => ({ ...p, partes: p.partes.map((q) => ({ ...q, id: ++id })) }));
+    for (const p of lista) p.id = ++id;
+    const todas = lista.flatMap((p) => p.partes);
     const sub = `${MODELO}<metadata name="BambuStudio:3mfVersion">1</metadata><resources>`
-      + partes.map((p, i) => `<object id="${i + 1}" p:UUID="${_uuid(i + 1)}" type="model">${_malha(p.malha)}</object>`).join("")
+      + todas.map((q) => `<object id="${q.id}" p:UUID="${_uuid(q.id)}" type="model">${_malha(q.malha)}</object>`).join("")
       + "</resources><build/></model>";
     const principal = `${MODELO}<metadata name="Application">BambuStudio-02.05.00.66</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>`
-      + `<metadata name="Title">${_xml(nome)}</metadata><resources><object id="${peca}" p:UUID="${_uuid(peca)}" type="model"><components>`
-      + partes.map((_, i) => `<component p:path="${SUB}" objectid="${i + 1}" p:UUID="${_uuid(100 + i)}" transform="${PARADO}"/>`).join("")
-      + `</components></object></resources><build p:UUID="${_uuid(200)}"><item objectid="${peca}" p:UUID="${_uuid(201)}" transform="${onde}" printable="1"/></build></model>`;
-    const cores = `${XML}<config><object id="${peca}">${_meta("name", nome)}${_meta("extruder", partes[0].filamento)}`
-      + partes.map((p, i) => `<part id="${i + 1}" subtype="normal_part">${_meta("name", p.nome)}${_meta("matrix", "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1")}${_meta("extruder", p.filamento)}</part>`).join("")
-      + `</object><plate>${_meta("plater_id", 1)}${_meta("plater_name", "")}${_meta("locked", "false")}<model_instance>${_meta("object_id", peca)}`
-      + `${_meta("instance_id", 0)}${_meta("identify_id", 100 + peca)}</model_instance></plate></config>`;
+      + `<metadata name="Title">${_xml(titulo)}</metadata><resources>`
+      + lista.map((p) => `<object id="${p.id}" p:UUID="${_uuid(p.id)}" type="model"><components>`
+        + p.partes.map((q) => `<component p:path="${SUB}" objectid="${q.id}" p:UUID="${_uuid(100 + q.id)}" transform="${PARADO}"/>`).join("")
+        + "</components></object>").join("")
+      + `</resources><build p:UUID="${_uuid(200)}">`
+      + lista.map((p) => `<item objectid="${p.id}" p:UUID="${_uuid(200 + p.id)}" transform="1 0 0 0 1 0 0 0 1 ${_num(p.x)} ${_num(p.y)} 0" printable="1"/>`).join("")
+      + "</build></model>";
+    const cores = `${XML}<config>`
+      + lista.map((p) => `<object id="${p.id}">${_meta("name", p.nome)}${_meta("extruder", p.partes[0].filamento)}`
+        + p.partes.map((q) => `<part id="${q.id}" subtype="normal_part">${_meta("name", q.nome)}${_meta("matrix", "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1")}${_meta("extruder", q.filamento)}</part>`).join("")
+        + "</object>").join("")
+      + `<plate>${_meta("plater_id", 1)}${_meta("plater_name", "")}${_meta("locked", "false")}`
+      + lista.map((p) => `<model_instance>${_meta("object_id", p.id)}${_meta("instance_id", 0)}${_meta("identify_id", 100 + p.id)}</model_instance>`).join("")
+      + "</plate></config>";
+    // O mesmo que "Adicionar pausa" na régua de camadas do Bambu (tipo 1).
+    // Só vale ao fatiar por linha de comando com as configurações junto. Aberto
+    // na janela do Bambu, este arquivo entra só como geometria e a pausa some:
+    // por isso a tela ensina a pôr à mão.
+    const parar = pausa === null ? [] : [{ nome: "Metadata/custom_gcode_per_layer.xml", dados: _bytes(`${XML}<custom_gcodes_per_layer><plate><plate_info id="1"/>`
+      + `<layer top_z="${_num(pausa)}" type="1" extruder="1" color="" extra="" gcode="M400 U1"/><mode value="MultiAsSingle"/></plate></custom_gcodes_per_layer>`) }];
     const tipos = `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       + '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
-      + '<Default Extension="config" ContentType="text/xml"/></Types>';
+      + '<Default Extension="config" ContentType="text/xml"/><Default Extension="xml" ContentType="text/xml"/></Types>';
     return zip([
       { nome: "[Content_Types].xml", dados: _bytes(tipos) },
       { nome: "_rels/.rels", dados: _relacao("/3D/3dmodel.model") },
@@ -118,6 +136,7 @@ const Arquivo3D = (() => {
       { nome: "3D/_rels/3dmodel.model.rels", dados: _relacao(SUB) },
       { nome: "3D/Objects/object_1.model", dados: _bytes(sub) },
       { nome: "Metadata/model_settings.config", dados: _bytes(cores) },
+      ...parar,
     ]);
   }
 

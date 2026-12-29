@@ -83,6 +83,9 @@ const Modelos = (() => {
     return Chaveiro.pronta(texto, altura, m, desenho, placa);
   }
 
+  /** Com cabo o bloco precisa de lugar para o encaixe. A bolinha na borda marca o lado de cima. */
+  const MIN_CABO = 12, MARCA = 1.5;
+
   /** O carimbo é o desenho espelhado em cima de um bloco, tudo da mesma cor. */
   const carimbar = (texto, altura, m, desenho, bloco) => ({ ...Chaveiro.pronta(texto, altura, m, espelhar(desenho), bloco), umaCor: true });
 
@@ -102,32 +105,84 @@ const Modelos = (() => {
       desenho.push(...Chaveiro.posicionar(logo, lado, 0, topo + lado * logo.a / maior / 2));
     }
     const b = Forma.caixa(desenho), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    const l = b[2] - b[0] + 2 * m.contorno, a = b[3] - b[1] + 2 * m.contorno;
-    const bloco = desenhar(retangulo(l, a, Math.min(2, a / 4)), [-l / 2, -a / 2, l / 2, a / 2]);
+    const minimo = m.cabo ? MIN_CABO : 0;
+    const l = Math.max(minimo, b[2] - b[0] + 2 * m.contorno), a = Math.max(minimo, b[3] - b[1] + 2 * m.contorno);
+    const bloco = desenhar(juntar(retangulo(l, a, Math.min(2, a / 4)), disco(0, a / 2, MARCA)), [-l / 2, -a / 2, l / 2, a / 2 + MARCA]);
     return { ...carimbar(texto, altura, m, Forma.mover(desenho, -cx, -cy), bloco), reduzida: texto !== "" && altura < m.altura - 0.005, logo: lado };
   }
 
   function carimboRedondo(texto, fonte, m, logo) {
     const r = m.larguraMax / 2, { desenho, altura } = noCirculo(texto, fonte, r, logo);
-    return carimbar(texto, altura, m, desenho, desenhar(disco(0, 0, r), [-r, -r, r, r]));
+    return carimbar(texto, altura, m, desenho, desenhar(juntar(disco(0, 0, r), disco(0, r, MARCA)), [-r, -r, r, r + MARCA]));
+  }
+
+  /** Os quadradinhos do QR em mm, com o centro em (0, cy). */
+  function desenharQr(grade, lado, cy) {
+    const K = 6, n = grade.length, l = n * K + 4, v = new Float32Array(l * l), mm = lado / (n * K);
+    grade.forEach((linha, y) => linha.forEach((preto, x) => {
+      if (preto) for (let j = 0; j < K; j++) v.fill(1, (y * K + j + 2) * l + x * K + 2, (y * K + j + 2) * l + x * K + 2 + K);
+    }));
+    return Forma.mover(Forma.areas(Forma.contornos({ l, a: l, v }, mm).map((c) => Forma.simplificar(c, 0.01))), -lado / 2 - 2 * mm, cy + lado / 2 + 2 * mm);
+  }
+
+  /** De cima para baixo: logo, QR e texto. A borda clara em volta do QR faz parte dele. */
+  function placaQr(texto, fonte, m, logo) {
+    const modulo = m.qr / m.grade.length, borda = 4 * modulo, l = m.qr + 2 * borda, resto = [];
+    let baixo = -m.qr / 2 - borda, cima = m.qr / 2 + borda, altura = 0, lado = 0;
+    if (texto) {
+      const t = encaixar(texto, fonte, m.altura, l - 8, Infinity, 0, 0), b = Forma.caixa(t.letras);
+      altura = t.altura;
+      resto.push(...Forma.mover(t.letras, 0, baixo - b[3]));
+      baixo -= b[3] - b[1] + 4;
+    }
+    if (logo) {
+      const maior = Math.max(logo.l, logo.a), alto = (x) => x * logo.a / maior;
+      lado = Math.min(m.logo, (l - 8) * maior / logo.l);
+      resto.push(...Chaveiro.posicionar(logo, lado, 0, cima + alto(lado) / 2));
+      cima += alto(lado) + 4;
+    }
+    if (m.pe) baixo -= Montagem.PE_FUNDO + 1;
+    const a = cima - baixo, meio = (cima + baixo) / 2;
+    const placa = Forma.mover(desenhar(retangulo(l, a, 3), [-l / 2, -a / 2, l / 2, a / 2]), 0, meio);
+    return { ...Chaveiro.pronta(texto || "QR", altura, m, [...resto, ...desenharQr(m.grade, m.qr, 0)], placa, resto),
+      reduzida: texto !== "" && altura < m.altura - 0.005, logo: lado, modulo };
   }
 
   /**
    * tipo e formato: como a tela agrupa. campos: o que a pessoa ajusta ("logo" é
-   * o tamanho dela). padrao: medidas de partida, em mm. logo: aceita imagem.
+   * o tamanho dela). padrao: medidas de partida, em mm. logo: aceita
+   * imagem. nfc: a placa pode levar uma tag dentro. cabo e pe: peça que vai junto.
    */
   const LISTA = {
-    nome: { tipo: "chaveiro", formato: "Contorno do desenho", rotulo: "Chaveiro", logo: true, montar: (texto, fonte, m, logo) => Chaveiro.montar(texto, fonte, m, logo),
+    nome: { tipo: "chaveiro", formato: "Contorno do desenho", rotulo: "Chaveiro", logo: true, nfc: true, montar: (texto, fonte, m, logo) => Chaveiro.montar(texto, fonte, m, logo),
       campos: ["altura", "logo", "larguraMax", "base", "relevo", "contorno", "furo"], padrao: {} },
-    redondo: { tipo: "chaveiro", formato: "Redondo", rotulo: "Chaveiro redondo", logo: true, montar: redondo, largura: "Diâmetro",
+    redondo: { tipo: "chaveiro", formato: "Redondo", rotulo: "Chaveiro redondo", logo: true, nfc: true, montar: redondo, largura: "Diâmetro",
       campos: ["larguraMax", "base", "relevo", "furo"], padrao: { larguraMax: 45 } },
-    placa: { tipo: "chaveiro", formato: "Placa de carro", rotulo: "Chaveiro placa", montar: placaDeCarro, largura: "Largura da placa", texto: (t) => t.toLocaleUpperCase("pt-BR"),
+    placa: { tipo: "chaveiro", formato: "Placa de carro", rotulo: "Chaveiro placa", nfc: true, montar: placaDeCarro, largura: "Largura da placa", texto: (t) => t.toLocaleUpperCase("pt-BR"),
       campos: ["larguraMax", "base", "relevo", "furo"], padrao: { larguraMax: 70 } },
-    carimbo: { tipo: "carimbo", formato: "Retangular", rotulo: "Carimbo", logo: true, montar: carimbo,
+    carimbo: { tipo: "carimbo", formato: "Retangular", rotulo: "Carimbo", logo: true, cabo: true, montar: carimbo,
       campos: ["altura", "logo", "larguraMax", "base", "relevo", "contorno"], padrao: { altura: 10, logo: 30, larguraMax: 60, base: 10, relevo: 2 } },
-    carimboRedondo: { tipo: "carimbo", formato: "Redondo", rotulo: "Carimbo redondo", logo: true, montar: carimboRedondo, largura: "Diâmetro",
+    carimboRedondo: { tipo: "carimbo", formato: "Redondo", rotulo: "Carimbo redondo", logo: true, cabo: true, montar: carimboRedondo, largura: "Diâmetro",
       campos: ["larguraMax", "base", "relevo"], padrao: { larguraMax: 45, base: 10, relevo: 2 } },
+    qrMesa: { tipo: "qr", formato: "De mesa, com pé", rotulo: "Placa QR", logo: true, nfc: true, qr: true, pe: true, montar: placaQr,
+      campos: ["qr", "altura", "logo", "base", "relevo"], padrao: { altura: 7, logo: 30, base: 3, relevo: 0.6 } },
+    qrParede: { tipo: "qr", formato: "De parede", rotulo: "Placa QR", logo: true, nfc: true, qr: true, montar: placaQr,
+      campos: ["qr", "altura", "logo", "base", "relevo"], padrao: { altura: 7, logo: 30, base: 2, relevo: 0.6 } },
   };
+
+  /**
+   * A peça pronta de qualquer modelo, com o que vai junto.
+   * @param {object} m Criar.medidas(), mais nfc e cabo (sim ou não), primeira
+   *   (altura da primeira camada) e grade (QR.grade), quando o modelo usa
+   */
+  function montar(qual, texto, fonte, m, logo) {
+    const M = LISTA[qual], cabo = Boolean(M.cabo && m.cabo), pe = Boolean(M.pe);
+    const vao = M.nfc && m.nfc ? Criar.vaoDaTag(m, m.primeira) : null;
+    const base = Math.max(m.base, vao ? vao.base : 0, cabo ? 6 : 0);
+    const peca = { ...M.montar(texto, fonte, { ...m, base, vao, cabo, pe }, logo), cabo, pe, folga: m.folga };
+    if (vao) peca.tag = { ...vao, ...Montagem.lugarDaTag(peca, vao.raio) };
+    return peca;
+  }
 
   // ---------------------------------------------------------------- Logo
 
@@ -243,5 +298,5 @@ const Modelos = (() => {
     throw new Error("Esta imagem tem detalhe demais, como uma foto. Use a logo limpa, num fundo liso.");
   }
 
-  return { LISTA, lerPontos, abrirImagem, vetorizar };
+  return { LISTA, montar, desenharQr, lerPontos, abrirImagem, vetorizar };
 })();

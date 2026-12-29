@@ -297,7 +297,7 @@ teste("etiqueta: grade do QR no tamanho certo e sempre igual", () => {
   igual([g.length, QR.grade("a").length, QR.grade("k".repeat(106)).length], [33, 21, 41]);
   // Soma conferida em 28/12/2026 com um leitor de verdade (OpenCV).
   igual(g.flat().reduce((s, v, i) => (s * 31 + v + i) % 1000003, 7), 473835);
-  let recusou = false; try { QR.grade("k".repeat(107)); } catch (err) { recusou = true; } igual(recusou, true);
+  let recusou = false; try { QR.grade("k".repeat(181)); } catch (err) { recusou = true; } igual(recusou, true);
 });
 
 teste("fatiado: soma as mesas e junta a mesma cor", () => {
@@ -636,6 +636,14 @@ teste("criar: formas sorteadas, cheias de furos e de cantos na mesma altura, fec
   }
   igual(ruins, []);
 });
+teste("criar: QR de qualquer tamanho e posição vira malha fechada", () => {
+  const ruins = [];
+  ["a", "https://instagram.com/minhaloja", "k".repeat(120)].forEach((texto) => [33.3, 60, 71.7].forEach((lado) => [0, 0.1, 13.37].forEach((cy) => {
+    const areas = Modelos.desenharQr(QR.grade(texto), lado, cy);
+    try { if (!Forma.conferir(Forma.extrudar(areas, 3, 3.6)).ok) ruins.push([texto.length, lado, cy]); } catch (e) { ruins.push([texto.length, lado, cy, e.message]); }
+  })));
+  igual(ruins, []);
+});
 teste("criar: malha com triângulo faltando ou virado é recusada", () => {
   const m = Forma.extrudar([{ fora: QUADRO(0, 0, 4, 4), furos: [] }], 0, 1);
   igual(Forma.conferir({ v: m.v, t: m.t.slice(1) }).ok, false);
@@ -696,7 +704,57 @@ teste("criar: carimbo sai espelhado, numa cor só, e a logo cabe na largura", ()
   const p = Modelos.LISTA.carimbo.montar("", null, Criar.medidas({ larguraMax: 40, logo: 90, contorno: 2 }), L);
   const direita = p.letras[0].fora.filter(([x]) => x > 0).length;
   igual([p.umaCor, Math.round(p.logo), Math.round(p.largura), direita], [true, 36, 40, 4]);
-  igual(Chaveiro.partes(p).map((x) => x.filamento), [1, 1]);
+  igual(Montagem.partes(p).map((x) => x.filamento), [1, 1]);
+});
+teste("criar: QR maior cresce de tamanho certo", () => {
+  igual([107, 122, 123, 152, 153, 180].map((n) => QR.grade("k".repeat(n)).length), [45, 45, 49, 49, 53, 53]);
+});
+teste("criar: Pix sai igual ao exemplo do Banco Central", () => {
+  igual(Criar.crc16("123456789"), "29B1");
+  igual(Criar.textoPix({ chave: "123e4567-e12b-12d1-a456-426655440000", nome: "Fulano de Tal", cidade: "BRASILIA" }),
+    "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D");
+  const t = Criar.textoPix({ chave: "a@b.co", nome: "São João da Conceição Comprido", cidade: "Três Corações MG", valor: "12,5" });
+  igual([t.includes("540512.50"), t.includes("5925Sao Joao da Conceicao Com"), t.includes("6015Tres Coracoes M"), t.slice(-4) === Criar.crc16(t.slice(0, -4))], [true, true, true, true]);
+});
+teste("criar: chave Pix reconhecida pelo tipo, e a duvidosa é recusada", () => {
+  const tipo = (t) => { const k = Criar.chavePix(t); return k && [k.tipo, k.chave]; };
+  igual(tipo("529.982.247-25"), ["CPF", "52998224725"]); igual(tipo("(11) 98765-4321"), ["celular", "+5511987654321"]);
+  igual(tipo("+55 11 98765-4321"), ["celular", "+5511987654321"]); igual(tipo("11.222.333/0001-81"), ["CNPJ", "11222333000181"]);
+  igual(tipo("Loja@Exemplo.com"), ["e-mail", "loja@exemplo.com"]);
+  igual(["529.982.247-26", "52998224726", "11987654321", "12345", "minha chave", ""].map(tipo), Array(6).fill(null));
+});
+teste("criar: link e Wi-Fi do QR", () => {
+  igual(["@loja.x", "loja.com/a", "https://a.b", "Oi, tudo bem?"].map(Criar.textoLink), ["https://instagram.com/loja.x", "https://loja.com/a", "https://a.b", "Oi, tudo bem?"]);
+  igual([Criar.textoWifi("Casa;1", 'a"b'), Criar.textoWifi("Livre", ""), Criar.textoWifi("", "x")], ['WIFI:T:WPA;S:Casa\\;1;P:a\\"b;;', "WIFI:T:nopass;S:Livre;;", ""]);
+});
+teste("criar: vão da tag cai na divisão das camadas, com fundo e teto", () => {
+  const v = (camada, primeira, tagEspessura = 0.5) => Criar.vaoDaTag({ tag: 25, tagEspessura, camada }, primeira);
+  igual(v(0.2, 0.2), { raio: 12.75, z0: 0.6, z1: 1.2, base: 2, pausa: 1.4, numero: 7 });
+  for (const [c, p] of [[0.2, 0.2], [0.16, 0.2], [0.12, 0.2], [0.08, 0.2], [0.1, 0.1], [0.14, 0.1]]) for (const e of [0.3, 0.5, 1]) {
+    const x = v(c, p, e);
+    igual([x.z0 >= 0.6 - 1e-9, x.z1 - x.z0 >= e + 0.1 - 1e-9, x.z1 - x.z0 < e + 0.1 + c, x.base - x.z1 >= 0.8 - 1e-9], [true, true, true, true]);
+    [x.z0, x.z1, x.base, x.pausa].forEach((z) => perto((z - p) / c, Math.round((z - p) / c)));
+    perto(x.pausa, p + (x.numero - 1) * c);
+  }
+});
+const BLOCO = (l, a, extra) => ({ nome: "x", placa: [{ fora: QUADRO(-l / 2, -a / 2, l, a), furos: [] }], letras: [{ fora: QUADRO(-3, -3, 6, 6), furos: [] }],
+  largura: l, comprimento: a, base: 10, relevo: 2, folga: 0.15, ...extra });
+teste("criar: vão da tag fica fechado dentro da placa e respeita o furo da argola", () => {
+  const vao = Criar.vaoDaTag({ tag: 25, tagEspessura: 0.5, camada: 0.2 }, 0.2), p = BLOCO(60, 40, { base: 2 });
+  p.placa[0].furos.push(Forma.circulo(-10, 0, 2).reverse());
+  p.tag = { ...vao, ...Montagem.lugarDaTag(p, vao.raio) };
+  igual(Math.hypot(p.tag.x + 10, p.tag.y) >= vao.raio + 3, true);
+  perto(Forma.conferir(Montagem.partes(p)[0].malha).volume, (2400 - Math.PI * 4) * 2 - Math.PI * vao.raio ** 2 * 0.6);
+  let erro = {}; try { Montagem.lugarDaTag(BLOCO(60, 20), vao.raio); } catch (e) { erro = e; } igual(erro.paraPessoa, true);
+});
+teste("criar: cabo entra no bloco com folga e os dois cabem na mesa sem se tocar", () => {
+  const p = BLOCO(60, 20, { cabo: true, umaCor: true }), [bloco, cabo] = Montagem.naMesa(p);
+  const b = Forma.conferir(bloco.partes[0].malha), c = Forma.conferir(cabo.partes[0].malha);
+  igual([b.ok, c.ok], [true, true]);
+  perto(b.volume, 60 * 20 * 10 - 10.9 ** 2 * 0.4 - 10.3 ** 2 * 5.6);
+  perto(c.max[2], 28 + 6 - 0.4);                                 // o pino para antes do fundo
+  igual(bloco.y - 10 - (cabo.y + 11) >= 7.9, true);
+  let erro = {}; try { Montagem.naMesa(BLOCO(170, 170, { cabo: true })); } catch (e) { erro = e; } igual(erro.paraPessoa, true);
 });
 teste("criar: soma de verificação do zip", () => {
   igual(Arquivo3D.crc32(new TextEncoder().encode("123456789")), 0xcbf43926);

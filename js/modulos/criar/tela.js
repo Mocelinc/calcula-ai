@@ -9,12 +9,15 @@
 
 UI.Criar = (() => {
   const $ = UI.$;
-  const MEDIDAS = { altura: "criarAltura", logo: "criarTamanhoLogo", larguraMax: "criarLargura", base: "criarBase", relevo: "criarRelevo", contorno: "criarContorno", furo: "criarFuro" };
+  const MEDIDAS = { altura: "criarAltura", logo: "criarTamanhoLogo", larguraMax: "criarLargura", base: "criarBase", relevo: "criarRelevo", contorno: "criarContorno", furo: "criarFuro",
+    qr: "criarTamanhoQr", tag: "criarTag", tagEspessura: "criarTagEspessura", camada: "criarCamada", folga: "criarFolga" };
+  // Placa e desenho. O QR só é lido com o desenho mais escuro que a placa.
+  const CORES = { comum: ["#1f3a5f", "#ffffff"], qr: ["#ffffff", "#111111"] };
   const LIMITES = { "0.2": "criarLimite02", "0.4": "criarLimite04" };
 
   let modelo = "nome", fonte = "reta", bico = "0.4";
   let imagem = null, logo = null;      // a imagem aberta e o contorno tirado dela
-  let leitura = 0;
+  let leitura = 0, assunto = "link", cores = "comum";
   let pecas = [];          // uma por nome: { nome, arquivo, forma } ou { nome, erro }
   let rodada = 0, espera = null;
 
@@ -25,15 +28,17 @@ UI.Criar = (() => {
   function limiteDo(qual) { return Criar.limite(qual, Storage.getNegocio().limiteLetraFina); }
 
   function medidas() {
-    return Criar.medidas(Object.fromEntries(Object.entries(MEDIDAS).map(([k, id]) => [k, $(id).value])));
+    return { ...Criar.medidas(Object.fromEntries(Object.entries(MEDIDAS).map(([k, id]) => [k, $(id).value]))),
+      nfc: $("criarNfc").checked, cabo: $("criarCabo").checked, primeira: bico === "0.2" ? 0.1 : 0.2 };
   }
 
   // --------------------------------------------------------------- Cartões
 
   function avisos(f) {
     const sai = [], limite = limiteDo(bico), fina = Criar.letraFina(f, limite);
-    if (f.logo && f.logo < medidas().logo - 0.05) sai.push(`Logo reduzida para ${mm1(f.logo)} mm para caber na largura máxima.`);
-    if (f.reduzida) sai.push(`Letra reduzida para ${mm(f.altura)} para caber na largura máxima.`);
+    if (f.logo && f.logo < medidas().logo - 0.05) sai.push(`Logo reduzida para ${mm1(f.logo)} mm para caber na largura.`);
+    if (f.reduzida) sai.push(`Letra reduzida para ${mm(f.altura)} para caber na largura.`);
+    if (f.modulo && f.modulo < limite - 0.005) sai.push(`Quadradinho do QR de ${mm(f.modulo)}, e o mínimo no bico ${bico} é ${mm(limite)}. Aumente o QR para ${Math.ceil(medidas().qr * limite / f.modulo)} mm.`);
     if (fina) {
       const oque = [fina.traco && `traço de ${mm(f.traco)}`, fina.vao && `vão de ${mm(f.vao)}`].filter(Boolean).join(" e ");
       const M = Modelos.LISTA[modelo], porAltura = M.campos.includes("altura");
@@ -42,7 +47,7 @@ UI.Criar = (() => {
       const troca = bico !== "0.2" && !Criar.letraFina(f, limiteDo("0.2")) ? "use o bico 0.2" : "";
       const maior = porAltura ? `aumente a letra para ${mm1(fina.altura)} mm${largura}` : `aumente ${M.largura === "Diâmetro" ? "o diâmetro" : "a largura"} para ${fina.largura} mm`;
       const comLogo = M.logo && logo;
-      const saida = comLogo ? [fina.largura <= Criar.FAIXAS.larguraMax[1] && `aumente as medidas até a peça ter uns ${fina.largura} mm de largura`, fina.traco && !fina.vao && "engrosse o traço da logo", troca].filter(Boolean).join(", ou ") || "use uma logo mais simples" : [cabe && maior, troca].filter(Boolean).join(" ou ") || "tente outra fonte ou um texto mais curto";
+      const saida = M.qr ? "aumente a letra ou a logo, ou diminua o texto" : comLogo ? [fina.largura <= Criar.FAIXAS.larguraMax[1] && `aumente as medidas até a peça ter uns ${fina.largura} mm de largura`, fina.traco && !fina.vao && "engrosse o traço da logo", troca].filter(Boolean).join(", ou ") || "use uma logo mais simples" : [cabe && maior, troca].filter(Boolean).join(" ou ") || "tente outra fonte ou um texto mais curto";
       sai.push(`Fino para o bico ${bico}: ${oque}, e o mínimo é ${mm(limite)}. ${saida[0].toUpperCase()}${saida.slice(1)}.`);
     }
     return sai;
@@ -54,6 +59,7 @@ UI.Criar = (() => {
     return `<svg class="criar-desenho" viewBox="${-l / 2} ${-a / 2} ${l} ${a}" role="img" aria-label="Prévia de ${UI.escapeHtml(f.nome)}">
       <path class="criar-placa" fill-rule="evenodd" d="${Forma.caminho(f.placa)}"/>
       <path class="criar-nome" fill-rule="evenodd" d="${Forma.caminho(f.letras)}"/>
+      ${f.tag ? `<circle class="criar-tag" cx="${f.tag.x}" cy="${-f.tag.y}" r="${f.tag.raio}"/>` : ""}
       <g class="criar-fino">${marcas}</g></svg>`;
   }
 
@@ -71,8 +77,9 @@ UI.Criar = (() => {
     return `<article class="item-card criar-cartao">
       ${desenho(f)}${f.umaCor ? noPapel(f) : ""}
       <div class="criar-linha"><div><strong>${nome}</strong>
-        <span class="hint">${mm1(f.largura)} × ${mm1(f.comprimento)} × ${mm1(f.espessura)} mm</span></div>
+        <span class="hint">${mm1(f.largura)} × ${mm1(f.comprimento)} × ${mm1(f.espessura)} mm${f.cabo ? ", com cabo" : f.pe ? ", com pé" : ""}</span></div>
         <button type="button" class="btn btn-secondary btn-sm" data-baixar="${i}" aria-label="Baixar ${nome}">Baixar</button></div>
+      ${f.tag ? `<p class="hint">Pausa da tag: camada <strong>${f.tag.numero}</strong>, em ${mm(f.tag.pausa)}.</p>` : ""}
       ${avisos(f).map((a) => `<p class="criar-aviso">${UI.escapeHtml(a)}</p>`).join("")}
     </article>`;
   }
@@ -98,9 +105,19 @@ UI.Criar = (() => {
 
   async function atualizar() {
     const esta = ++rodada, lista = Criar.lerLista($("criarLista").value), m = medidas();
-    const M = Modelos.LISTA[modelo], comLogo = M.logo ? logo : null;
-    // Com logo, a peça sai também sem nome nenhum.
-    const nomes = lista.nomes.length || !comLogo ? lista.nomes : [""];
+    const M = Modelos.LISTA[modelo], comLogo = M.logo ? logo : null, semTexto = M.qr ? "QR" : "Logo";
+    const qr = M.qr ? conteudoQr() : null;
+    if (qr) {
+      $("criarQrLido").textContent = qr.erro || qr.lido;
+      $("criarQrLido").classList.toggle("criar-aviso", Boolean(qr.erro));
+      if (qr.texto) {
+        try { m.grade = QR.grade(qr.texto); }
+        catch (e) { $("criarQrLido").textContent = "Texto grande demais para o QR: o limite é 180 letras."; $("criarQrLido").classList.add("criar-aviso"); }
+      }
+      if (!m.grade) { pecas = []; mostrar(lista); return; }
+    }
+    // Com logo ou QR, a peça sai também sem nome nenhum.
+    const nomes = lista.nomes.length || !(comLogo || qr) ? lista.nomes : [""];
     if (!nomes.length) { pecas = []; mostrar(lista); return; }
     $("btnCriarTodos").disabled = $("btnCriarPedido").disabled = true;
     let f;
@@ -113,17 +130,17 @@ UI.Criar = (() => {
       $("criarNotas").hidden = false;
       return;
     }
-    const arquivos = Criar.nomesDeArquivo(nomes.map((n) => n || "Logo"), `${M.rotulo} - `), novas = [], prontas = new Map();
+    const arquivos = Criar.nomesDeArquivo(nomes.map((n) => n || semTexto), `${M.rotulo} - `), novas = [], prontas = new Map();
     for (const [i, escrito] of nomes.entries()) {
-      const texto = M.texto ? M.texto(escrito) : escrito, nome = texto || "Logo";
+      const texto = M.texto ? M.texto(escrito) : escrito, nome = texto || semTexto;
       if (esta !== rodada) return;          // a pessoa mexeu de novo: vale a rodada nova
       const falta = Criar.faltam(texto, f.tem);
       if (falta.length) novas.push({ nome, erro: `A fonte ${f.rotulo} não tem: ${falta.join(" ")}` });
       else {
         try {
-          if (!prontas.has(nome)) prontas.set(nome, M.montar(texto, f, m, comLogo));
+          if (!prontas.has(nome)) prontas.set(nome, Modelos.montar(modelo, texto, f, m, comLogo));
           novas.push({ nome, texto, arquivo: arquivos[i], forma: prontas.get(nome) });
-        } catch (e) { novas.push({ nome, erro: "Não consegui desenhar este nome. Tente outra fonte ou outro tamanho." }); }
+        } catch (e) { novas.push({ nome, erro: e.paraPessoa ? e.message : "Não consegui desenhar este nome. Tente outra fonte ou outro tamanho." }); }
       }
       if (nomes.length > 3) $("btnCriarTodos").textContent = `Desenhando ${i + 1} de ${nomes.length}…`;
       await respirar();
@@ -151,15 +168,15 @@ UI.Criar = (() => {
   }
 
   async function baixar(quais) {
-    const prontos = [], falhou = [];
+    const prontos = [], falhou = [], motivos = new Set();
     for (const p of quais) {
-      try { prontos.push({ nome: p.arquivo, dados: await Chaveiro.arquivo(p.forma) }); }
-      catch (e) { falhou.push(p.nome); }
+      try { prontos.push({ nome: p.arquivo, dados: await Montagem.arquivo(p.forma) }); }
+      catch (e) { falhou.push(p.nome); motivos.add(e.paraPessoa ? e.message : "O desenho saiu com defeito: mude um pouco o tamanho."); }
       await respirar();
     }
     if (prontos.length === 1) entregar(prontos[0].dados, prontos[0].nome, "model/3mf");
     else if (prontos.length) entregar(await Arquivo3D.zip(prontos), `${Modelos.LISTA[modelo].rotulo} - ${prontos.length} nomes.zip`, "application/zip");
-    if (falhou.length) UI.flash(`Sem arquivo, o desenho saiu com defeito: ${falhou.join(", ")}. Mude um pouco o tamanho.`);
+    if (falhou.length) UI.flash(`Sem arquivo: ${falhou.join(", ")}. ${[...motivos].join(" ")}`);
     else UI.flash(prontos.length === 1 ? "Arquivo pronto. Confira no Bambu Studio antes de imprimir." : `${prontos.length} arquivos prontos, num zip. Confira no Bambu Studio antes de imprimir.`);
   }
 
@@ -183,16 +200,48 @@ UI.Criar = (() => {
     $("criarCampoLogo").hidden = !M.logo;
     $("criarCores").hidden = ehCarimbo;
     $("criarPecas").classList.toggle("criar-uma-cor", ehCarimbo);
+    $("criarCampoQr").hidden = !M.qr;
+    $("criarCampoNfc").hidden = !M.nfc;
+    $("criarCampoCabo").hidden = !M.cabo;
+    if (cores !== (M.qr ? "qr" : "comum")) {        // cada grupo guarda as cores que a pessoa escolheu
+      CORES[cores] = [$("criarCorPlaca").value, $("criarCorNome").value];
+      cores = M.qr ? "qr" : "comum";
+      [$("criarCorPlaca").value, $("criarCorNome").value] = CORES[cores];
+      pintar();
+    }
     arrumarCampos();
     agendar();
   }
 
   /** O tamanho da logo só aparece com imagem, e o texto vira opcional. */
   function arrumarCampos() {
-    const M = Modelos.LISTA[modelo], comLogo = M.logo && imagem;
-    for (const [k, id] of Object.entries(MEDIDAS)) $(id).closest(".field").hidden = !M.campos.includes(k) || (k === "logo" && !comLogo);
+    const M = Modelos.LISTA[modelo], comLogo = M.logo && imagem, nfc = M.nfc && $("criarNfc").checked;
+    const usa = { logo: comLogo, tag: nfc, tagEspessura: nfc, camada: nfc, folga: M.pe || (M.cabo && $("criarCabo").checked) };
+    for (const [k, id] of Object.entries(MEDIDAS)) $(id).closest(".field").hidden = k in usa && k !== "logo" ? !usa[k] : !M.campos.includes(k) || (k === "logo" && !comLogo);
+    $("criarNfcAjustes").hidden = !nfc;
+    ["link", "pix", "wifi"].forEach((q) => { $(`criarQr-${q}`).hidden = q !== assunto; });
     $("criarLogoAjustes").hidden = !imagem;
-    $("criarListaRotulo").textContent = (modelo === "placa" ? "Placas, uma por linha" : M.tipo === "carimbo" ? "Textos, um por linha" : "Nomes, um por linha") + (comLogo ? " (opcional)" : "");
+    $("criarListaRotulo").textContent = (modelo === "placa" ? "Placas, uma por linha" : M.qr ? "Textos embaixo do QR, um por linha" : M.tipo === "carimbo" ? "Textos, um por linha" : "Nomes, um por linha") + (comLogo || M.qr ? " (opcional)" : "");
+  }
+
+  // -------------------------------------------------------------------- QR
+
+  /** O que vai escrito no QR e como explicar isso para a pessoa conferir. */
+  function conteudoQr() {
+    if (assunto === "wifi") {
+      const rede = $("criarWifiRede").value.trim(), senha = $("criarWifiSenha").value;
+      return { texto: Criar.textoWifi(rede, senha), lido: rede ? `Conecta na rede ${rede}${senha ? "" : ", sem senha"}.` : "" };
+    }
+    if (assunto === "pix") {
+      const escrita = $("criarPixChave").value.trim(), nome = $("criarPixNome").value.trim(), cidade = $("criarPixCidade").value.trim();
+      if (!escrita) return { lido: "" };
+      const k = Criar.chavePix(escrita);
+      if (!k) return { erro: "Não reconheci esta chave. Confira os números. Celular vai com DDD, assim: (11) 98765-4321." };
+      if (!nome || !cidade) return { lido: "Preencha também o nome e a cidade de quem recebe." };
+      return { texto: Criar.textoPix({ ...k, nome, cidade, valor: $("criarPixValor").value }), lido: `Pix para a chave ${k.tipo} ${k.chave}. Antes de entregar, leia com o app do banco e confira o nome.` };
+    }
+    const texto = Criar.textoLink($("criarQrTexto").value);
+    return { texto, lido: texto ? `O QR vai abrir: ${texto}` : "" };
   }
 
   // ------------------------------------------------------------------ Logo
@@ -273,6 +322,8 @@ UI.Criar = (() => {
   }
 
   function pintar() {
+    const claro = (id) => { const n = parseInt($(id).value.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255); };
+    $("criarCorErro").textContent = cores === "qr" && claro("criarCorPlaca") - claro("criarCorNome") < 100 ? "O celular pode não ler: o QR precisa ser bem mais escuro que a placa." : "";
     $("criarPecas").style.setProperty("--cor-placa", $("criarCorPlaca").value);
     $("criarPecas").style.setProperty("--cor-nome", $("criarCorNome").value);
   }
@@ -307,7 +358,10 @@ UI.Criar = (() => {
     }));
     $("btnCriarPedido").addEventListener("click", fazerPedido);
     escolher("criarFonte", (v) => { fonte = v; agendar(); });
-    escolher("criarBico", (v) => { bico = v; mostrar(Criar.lerLista($("criarLista").value)); });
+    escolher("criarBico", (v) => { bico = v; $("criarCamada").value = v === "0.2" ? 0.1 : 0.2; agendar(); });
+    escolher("criarQrAssunto", (v) => { assunto = v; arrumarCampos(); agendar(); });
+    ["criarQrTexto", "criarPixChave", "criarPixNome", "criarPixCidade", "criarPixValor", "criarWifiRede", "criarWifiSenha"].forEach((id) => $(id).addEventListener("input", agendar));
+    ["criarNfc", "criarCabo"].forEach((id) => $(id).addEventListener("change", () => { arrumarCampos(); agendar(); }));
     ["criarCorPlaca", "criarCorNome"].forEach((id) => $(id).addEventListener("input", pintar));
     pintar();
 

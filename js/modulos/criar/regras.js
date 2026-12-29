@@ -1,8 +1,9 @@
 /* =========================================================================
    Calcula.AI — criar/regras.js
    Regras de "Criar", sem desenho: ler a lista de nomes, dar um nome de
-   arquivo que o Windows aceita, dizer se a letra ficou fina para o bico e
-   que caracteres uma fonte tem. Puro: sem DOM e sem storage.
+   arquivo que o Windows aceita, dizer se a letra ficou fina para o bico,
+   que caracteres uma fonte tem, onde cai o vão da tag e o texto do QR (Pix,
+   Wi-Fi ou link). Puro: sem DOM e sem storage.
    ========================================================================= */
 
 const Criar = (() => {
@@ -21,11 +22,17 @@ const Criar = (() => {
     contorno: 2.5,     // quanto a placa passa das letras
     furo: 4.2,
     parede: 2.5,       // material em volta do furo
+    qr: 60,            // lado do QR
+    tag: 25,           // diâmetro da tag NFC
+    tagEspessura: 0.5,
+    camada: 0.2,       // altura da camada escolhida no Bambu
+    folga: 0.15,       // de cada lado do encaixe
   };
 
   const FAIXAS = {
     altura: [4, 60], logo: [8, 150], larguraMax: [30, 170], base: [0.8, 20],
     relevo: [0.4, 4], contorno: [1.2, 8], furo: [2, 10],
+    qr: [20, 150], tag: [6, 60], tagEspessura: [0.1, 3], camada: [0.06, 0.32], folga: [0, 0.5],
   };
 
   /** Duas linhas do bico, o mínimo para um traço sair inteiro. */
@@ -104,6 +111,82 @@ const Criar = (() => {
     return { traco, vao, altura: Math.ceil(peca.altura * cresce * 2) / 2, largura: Math.ceil(peca.largura * cresce) };
   }
 
+  // ------------------------------------------------------------- Tag NFC
+
+  /**
+   * O vão da tag, encostado nas divisões de camada: assim o fundo e o teto
+   * saem inteiros e a pausa cai na hora certa.
+   * @param {{tag:number, tagEspessura:number, camada:number}} m
+   * @param {number} primeira altura da primeira camada, que muda com o bico
+   * @returns {{raio:number, z0:number, z1:number, base:number, pausa:number, numero:number}}
+   *   base: espessura mínima da placa; numero: a camada que vem depois da pausa
+   */
+  function vaoDaTag(m, primeira) {
+    const quantas = (mm) => Math.ceil(mm / m.camada - 1e-6), topo = (k) => Math.round((primeira + k * m.camada) * 1000) / 1000;
+    const k0 = Math.max(0, quantas(0.6 - primeira)), k1 = k0 + quantas(m.tagEspessura + 0.1);
+    return { raio: m.tag / 2 + 0.25, z0: topo(k0), z1: topo(k1), base: topo(k1 + quantas(0.8)), pausa: topo(k1 + 1), numero: k1 + 2 };
+  }
+
+  // ------------------------------------------------------------- QR Code
+
+  /** "@loja" e "loja.com" viram endereço completo; o resto fica como está. */
+  function textoLink(texto) {
+    const t = String(texto || "").trim();
+    if (/^@[\w.]+$/.test(t)) return `https://instagram.com/${t.slice(1)}`;
+    if (/^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(t)) return `https://${t}`;
+    return t;
+  }
+
+  function textoWifi(rede, senha) {
+    const seguro = (t) => String(t).replace(/([\\;,:"])/g, "\\$1");
+    if (!rede) return "";
+    return senha ? `WIFI:T:WPA;S:${seguro(rede)};P:${seguro(senha)};;` : `WIFI:T:nopass;S:${seguro(rede)};;`;
+  }
+
+  function _cpfValido(d) {
+    if (/^(\d)\1+$/.test(d)) return false;
+    const digito = (n) => { let s = 0; for (let i = 0; i < n; i++) s += d[i] * (n + 1 - i); return (s * 10) % 11 % 10; };
+    return digito(9) === Number(d[9]) && digito(10) === Number(d[10]);
+  }
+
+  /**
+   * A chave Pix do jeito que o banco espera.
+   * @returns {null|{chave:string, tipo:string}} null se não dá para reconhecer
+   */
+  function chavePix(texto) {
+    const t = String(texto || "").trim(), d = t.replace(/\D/g, "");
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return { chave: t.toLowerCase(), tipo: "e-mail" };
+    if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) return { chave: t.toLowerCase(), tipo: "aleatória" };
+    if (!/^[+\d\s().\/-]+$/.test(t)) return null;
+    if (t[0] === "+") return d.length >= 12 && d.length <= 13 ? { chave: `+${d}`, tipo: "celular" } : null;
+    if (d.length === 14) return { chave: d, tipo: "CNPJ" };
+    // CPF digitado errado nunca pode virar celular: o dinheiro iria para outra pessoa.
+    if (d.length === 11 && /^\(\d\d\)/.test(t)) return d[2] === "9" ? { chave: `+55${d}`, tipo: "celular" } : null;
+    if (d.length === 11 && _cpfValido(d)) return { chave: d, tipo: "CPF" };
+    return null;
+  }
+
+  /** Soma de verificação do Pix (CRC-16/CCITT-FALSE). */
+  function crc16(texto) {
+    let c = 0xffff;
+    for (const b of new TextEncoder().encode(texto)) {
+      c ^= b << 8;
+      for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xffff;
+    }
+    return c.toString(16).toUpperCase().padStart(4, "0");
+  }
+
+  /** O "copia e cola" do Pix, no padrão do Banco Central. Sem valor, quem paga digita. */
+  function textoPix({ chave, nome, cidade, valor }) {
+    const campo = (id, v) => id + String(v.length).padStart(2, "0") + v;
+    const limpo = (t, n) => String(t).normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim().slice(0, n).trim();
+    const v = parseFloat(String(valor ?? "").replace(",", "."));
+    const t = campo("00", "01") + campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chave)) + campo("52", "0000") + campo("53", "986")
+      + (v > 0 ? campo("54", v.toFixed(2)) : "") + campo("58", "BR") + campo("59", limpo(nome, 25)) + campo("60", limpo(cidade, 15))
+      + campo("62", campo("05", "***")) + "6304";
+    return t + crc16(t);
+  }
+
   // ---------------------------------------------------------------- Fonte
 
   /**
@@ -141,5 +224,5 @@ const Criar = (() => {
     return [...new Set([...nome].filter((c) => c !== " " && !tem.has(c.codePointAt(0))))];
   }
 
-  return { PADRAO, FAIXAS, LIMITES, MAX_NOMES, MAX_LETRAS, medidas, limite, lerLista, nomeSeguro, nomesDeArquivo, letraFina, caracteresDaFonte, faltam };
+  return { PADRAO, FAIXAS, LIMITES, MAX_NOMES, MAX_LETRAS, medidas, limite, lerLista, nomeSeguro, nomesDeArquivo, letraFina, vaoDaTag, textoLink, textoWifi, chavePix, crc16, textoPix, caracteresDaFonte, faltam };
 })();
